@@ -1,6 +1,6 @@
 [
   { "title": "Grandad's birthday", "date": "2026-12-31", "repeat": "yearly", "remind_days": 1 },
-  { "title": "Washing machine clean", "date": "2027-01-18", "repeat": "quarterly", "remind_days": 0 },
+  { "title": "Washing machine clean", "date": "2027-02-28", "repeat": "quarterly", "remind_days": 0 },
   { "title": "MOT + service (book now)", "date": "2027-02-13", "repeat": "yearly", "remind_days": 77 },
   { "title": "Dishwasher clean", "date": "2027-02-18", "repeat": "quarterly", "remind_days": 0 },
   { "title": "Home insurance expires (renew)", "date": "2027-03-10", "repeat": "yearly", "remind_days": 28 },
