@@ -43,6 +43,10 @@ def next_date(item, today):
 def main():
     today = date.today()
     items = json.load(open("reminders.json", encoding="utf-8"))
+    try:
+        done = set(json.load(open("done.json", encoding="utf-8")).get("done", []))
+    except FileNotFoundError:
+        done = set()
     existing = {i["title"] for i in call("GET", "/issues?state=all&labels=reminder&per_page=100")}
     for item in items:
         when = next_date(item, today)
@@ -50,12 +54,17 @@ def main():
         lead = item.get("remind_days", 7)
         if days not in (lead, 0):  # once in advance, and again on the day
             continue
+        occurrence = "%s|%s" % (item["title"], when.isoformat())
+        if occurrence in done:
+            continue  # already ticked off
         label = "today" if days == 0 else "tomorrow" if days == 1 else "in %d days" % days
         title = "Reminder: %s %s (%s)" % (item["title"], label, when.strftime("%a %-d %b %Y"))
         if title in existing:
             continue
-        call("POST", "/issues", {"title": title, "labels": ["reminder"],
-                                 "body": "%s is on %s.\n\nThis reminder was created automatically from `reminders.json`. Close the issue when done." % (item["title"], when.strftime("%A %-d %B %Y"))})
+        body = ("%s is on %s.\n\nWhen it's done, **close this issue** to tick it off. It will then disappear "
+                "from the family board on every screen, and no more reminders will be sent for this date.\n\n"
+                "<!-- reminder-id: %s -->") % (item["title"], when.strftime("%A %-d %B %Y"), occurrence)
+        call("POST", "/issues", {"title": title, "labels": ["reminder"], "body": body})
         print("Created:", title)
 
 

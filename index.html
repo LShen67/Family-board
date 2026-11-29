@@ -38,6 +38,9 @@
   .countdowns { margin-top: 12px; font-size: 20px; color: #444444; }
   .countdowns p { margin-top: 4px; }
   .reminders { margin-top: 6px; }
+  .reminders .tick { cursor: pointer; }
+  .reminders .armed { text-decoration: underline; font-weight: 600; }
+  .tick-note { font-size: 0.85em; cursor: pointer; }
   .countdowns .today { font-weight: 600; color: #000000; }
   .countdowns b { font-weight: 600; color: #111111; }
   .stats { margin-top: 14px; }
@@ -393,36 +396,91 @@
   var reminderList = [];
 
   // Next occurrence on or after today. repeat: "yearly" (default), "quarterly" or "none".
-  function daysUntil(item, today) {
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  // Next occurrence on or after today: { days, id }. The id ("Title|YYYY-MM-DD") marks one occurrence as done.
+  function nextOccurrence(item, today) {
     var p = item.date.split('-');
     var y, m, d;
     if (p.length === 3) { y = +p[0]; m = +p[1] - 1; d = +p[2]; } else { y = new Date(today).getFullYear(); m = +p[0] - 1; d = +p[1]; }
     var repeat = item.repeat || (item.yearly === false ? 'none' : 'yearly');
     var step = repeat === 'quarterly' ? 3 : repeat === 'yearly' ? 12 : 0;
-    var t = new Date(y, m, d).getTime();
+    var dt = new Date(y, m, d);
     var guard = 0;
-    while (step && t < today && guard++ < 400) { m += step; t = new Date(y, m, d).getTime(); }
-    return Math.round((t - today) / 86400000);
+    while (step && dt.getTime() < today && guard++ < 400) { m += step; dt = new Date(y, m, d); }
+    return {
+      days: Math.round((dt.getTime() - today) / 86400000),
+      id: item.title + '|' + dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate())
+    };
   }
+
+  // Ticked-off reminders: shared ones come from done.json (closing the GitHub issue),
+  // local ones are ticked on this screen and kept in this browser.
+  var sharedDone = {};
+  var LOCAL_KEY = 'familyboard.done';
+  function localDone() {
+    try { return JSON.parse(window.localStorage.getItem(LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveLocalDone(map) {
+    try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  var armedId = null, armedTimer = null, undoId = null, undoTimer = null;
 
   function showReminders() {
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var mine = localDone();
     var up = [];
     for (var i = 0; i < reminderList.length; i++) {
-      var days = daysUntil(reminderList[i], today);
-      if (days >= 0 && days <= Math.max(REMINDER_WINDOW, reminderList[i].remind_days || 0)) { up.push({ r: reminderList[i], days: days }); }
+      var o = nextOccurrence(reminderList[i], today);
+      if (sharedDone[o.id] || mine[o.id]) { continue; }
+      if (o.days >= 0 && o.days <= Math.max(REMINDER_WINDOW, reminderList[i].remind_days || 0)) { up.push({ r: reminderList[i], days: o.days, id: o.id }); }
     }
     up.sort(function (a, b) { return a.days - b.days; });
     var html = '';
+    if (undoId) {
+      html += '<p class="tick-note" data-undo="1">✓ Ticked off ' + undoId.split('|')[0] + ' · tap to undo</p>';
+    }
     for (var j = 0; j < up.length && j < 3; j++) {
       var it = up[j];
-      var isToday = it.days === 0;
+      var cls = 'tick' + (it.days === 0 ? ' today' : '') + (it.id === armedId ? ' armed' : '');
       var when = it.days === 0 ? 'today!' : it.days === 1 ? 'tomorrow' : 'in ' + it.days + ' days';
-      html += '<p' + (isToday ? ' class="today"' : '') + '>' + (MODERN ? '🔔 ' : '') + it.r.title + ' ' + when + '</p>';
+      var label = it.id === armedId ? 'Tap again to tick off: ' + it.r.title : (MODERN ? '🔔 ' : '') + it.r.title + ' ' + when;
+      html += '<p class="' + cls + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
     }
     $('reminders').innerHTML = html;
   }
+
+  // Tap a reminder once to arm it, tap again within 5 seconds to tick it off.
+  $('reminders').onclick = function (e) {
+    var el = (e || window.event).target || (e || window.event).srcElement;
+    while (el && el.tagName !== 'P') { el = el.parentNode; }
+    if (!el) { return; }
+    if (el.getAttribute('data-undo')) {
+      var map = localDone();
+      delete map[undoId];
+      saveLocalDone(map);
+      undoId = null;
+      showReminders();
+      return;
+    }
+    var id = el.getAttribute('data-id');
+    if (!id) { return; }
+    clearTimeout(armedTimer);
+    if (armedId === id) {
+      var m2 = localDone();
+      m2[id] = new Date().getTime();
+      saveLocalDone(m2);
+      armedId = null;
+      undoId = id;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(function () { undoId = null; showReminders(); }, 10000);
+    } else {
+      armedId = id;
+      armedTimer = setTimeout(function () { armedId = null; showReminders(); }, 5000);
+    }
+    showReminders();
+  };
 
   function loadReminders() {
     getJSON('reminders.json?t=' + new Date().getTime(), function (data) {
@@ -431,6 +489,18 @@
       setTimeout(loadReminders, 6 * 60 * 60 * 1000);
     }, function () {
       setTimeout(loadReminders, 30 * 60 * 1000);
+    });
+  }
+
+  function loadDone() {
+    getJSON('done.json?t=' + new Date().getTime(), function (data) {
+      sharedDone = {};
+      var list = data.done || [];
+      for (var i = 0; i < list.length; i++) { sharedDone[list[i]] = true; }
+      showReminders();
+      setTimeout(loadDone, 30 * 60 * 1000);
+    }, function () {
+      setTimeout(loadDone, 30 * 60 * 1000);
     });
   }
 
@@ -502,6 +572,7 @@
   countdowns();
   setInterval(function () { countdowns(); showReminders(); }, 10 * 60 * 1000);
   loadReminders();
+  loadDone();
   loadSales();
   loadWeather();
   loadChess();
