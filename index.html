@@ -48,6 +48,11 @@
   .stats td.first-not { border-left: 1px solid #BBBBBB; }
   .s-label { font-size: 15px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
   .s-value { font-size: 68px; font-weight: 600; line-height: 1.05; }
+  .badge { display: inline-block; vertical-align: middle; position: relative; top: -6px; margin-left: 8px; font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; line-height: 1; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.25); }
+  .badge.bronze { background: #CD7F32; color: #2B1600; }
+  .badge.silver { background: #C9CED6; color: #1E242B; }
+  .badge.gold { background: #F2C230; color: #2A1F00; }
+  .badge.platinum { background: #E8ECF2; color: #1C2230; border-color: #8A93A3; box-shadow: inset 0 0 0 2px #FFFFFF; }
 
   .label { font-size: 16px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
   .chess-top { text-align: center; }
@@ -152,7 +157,7 @@
     <p class="time"><span id="time">--:--</span></p>
     <p id="date" class="date"></p>
     <table class="stats"><tr>
-      <td style="width:36%"><p class="s-label">Digs</p><p id="digs" class="s-value"></p></td>
+      <td style="width:36%"><p class="s-label">Digs</p><p class="s-value"><span id="digs"></span><span id="digsBadge" class="badge" style="display:none"></span></p></td>
       <td class="first-not"><p class="s-label">Bank account</p><p id="bank" class="s-value"></p></td>
     </tr></table>
   </section>
@@ -568,6 +573,16 @@
   tick();
   setInterval(tick, 1000);
   $('digs').innerHTML = CONFIG.digs;
+  // Digs badge: above 75 bronze, above 150 silver, above 200 gold, above 300 platinum
+  (function () {
+    var d = CONFIG.digs, level = d > 300 ? 'platinum' : d > 200 ? 'gold' : d > 150 ? 'silver' : d > 75 ? 'bronze' : '';
+    var el = $('digsBadge');
+    if (level) {
+      el.className = 'badge ' + level;
+      el.innerHTML = (MODERN ? '🏅 ' : '') + level.charAt(0).toUpperCase() + level.slice(1);
+      el.style.display = 'inline-block';
+    }
+  })();
   $('bank').innerHTML = '£' + CONFIG.bank.toFixed(2);
   countdowns();
   setInterval(function () { countdowns(); showReminders(); }, 10 * 60 * 1000);
