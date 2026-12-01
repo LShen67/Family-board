@@ -4,6 +4,7 @@ import html
 import json
 import re
 import sys
+import time
 import urllib.request
 from datetime import date
 
@@ -19,7 +20,14 @@ def text(cell):
 
 def main():
     req = urllib.request.Request(URL, headers={"User-Agent": "family-board/1.0"})
-    page = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    for attempt in range(3):  # the rating sites are sometimes slow: try 3 times, 90 s each
+        try:
+            page = urllib.request.urlopen(req, timeout=90).read().decode("utf-8", "replace")
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(20)
     history = page.split('id="rating_history"', 1)[1]
     rows = []
     for tr in re.findall(r"(?s)<tr>(.*?)</tr>", history):
