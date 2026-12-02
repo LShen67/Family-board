@@ -1,0 +1,22 @@
+name: Board watchdog
+# When a data job fails twice in a row, open one GitHub issue (GitHub then notifies the owner).
+# Later failures update that issue quietly; the next good run closes it.
+on:
+  workflow_run:
+    workflows: ["Update chess ratings", "House sale prices", "Important-date reminders"]
+    types: [completed]
+permissions:
+  actions: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/watchdog.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Passed as environment variables, never pasted into the script (avoids script injection)
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}

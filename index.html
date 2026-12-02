@@ -76,6 +76,9 @@
   .hours-head td { text-align: left; vertical-align: middle; }
   .hours-head td.right { text-align: right; }
   .wx-tip { font-size: 18px; font-weight: 600; }
+  .air-tip { font-size: 18px; font-weight: 600; margin-top: 4px; }
+  .air-tip:empty { display: none; }
+  .more { font-size: 0.85em; }
   .hour-table { margin-top: 8px; }
   .hour-table td { padding: 10px 0; border-left: 1px solid #BBBBBB; }
   .hour-table td.first { border-left: 0; }
@@ -105,7 +108,8 @@
     .board {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto 1fr;
+      /* Top cards take their natural height, but may shrink so the forecast always keeps at least 280px */
+      grid-template-rows: minmax(0, auto) minmax(280px, 1fr);
       grid-template-areas: "clock chess" "hours hours";
       gap: 16px;
       height: 100vh;
@@ -116,15 +120,19 @@
     .clock { grid-area: clock; background: var(--panel); color: var(--panel-ink); display: flex; flex-direction: column; justify-content: center; }
     .time { font-size: 128px; font-variant-numeric: tabular-nums; }
     .countdowns, .countdowns b { color: inherit; }
-    .countdowns { font-size: 20px; opacity: 0.9; }
+    .countdowns { font-size: 23px; opacity: 0.9; }
     .upcoming { border-color: var(--line); }
     .countdowns .today { color: inherit; opacity: 1; }
     #sales { font-size: 16px; }
-    #sales p { margin-top: 2px; }
+    #sales p { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .more { opacity: 0.75; }
     .stats { margin-top: 28px; }
     .stats td { border-color: rgba(255,255,255,0.25); }
     .s-label { color: inherit; opacity: 0.7; }
     .chess { grid-area: chess; display: flex; flex-direction: column; justify-content: space-evenly; }
+    /* Never let a card spill over the forecast. fitChess() hides the least urgent lines if the chess card is too full. */
+    .clock, .chess { min-height: 0; overflow: hidden; }
+    .chess.tight { justify-content: flex-start; }
     .label, .m-month, .note, .h-time, .h-rain, .msg, .credit { color: var(--soft); }
     .months td, .hour-table td, .ratings td { border-color: var(--line); }
     .r-label { color: var(--soft); }
@@ -136,15 +144,23 @@
     .h-icon { font-size: 52px; font-weight: 400; line-height: 1.2; }
     .wx-tip { display: inline-block; background: var(--sun); color: #2A2208; border-radius: 999px; padding: 4px 16px; font-weight: 400; }
     .wx-tip:empty { display: none; }
+    .hours-head td.right { white-space: nowrap; }
+    .hours-head.with-air td.right { width: 66%; }   /* room for both pills on one line */
+    .air-tip { display: inline-block; margin: 0 0 0 8px; border-radius: 999px; padding: 4px 16px; font-weight: 400; }
+    .air-tip.moderate { background: #F5A04A; color: #2A1600; }
+    .air-tip.high { background: #D0342C; color: #FFFFFF; }
+    .air-tip.veryhigh { background: #7B3FA0; color: #FFFFFF; }
     .up { color: var(--up); }
     .down { color: var(--down); }
 
     @media (orientation: portrait) {
-      .board { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: "clock" "chess" "hours"; }
+      .board { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, auto) minmax(368px, 1fr); grid-template-areas: "clock" "chess" "hours"; }
       .h-icon { font-size: 36px; }
-      .time { font-size: 104px; }
-      .s-value { font-size: 56px; }
-      .stats { margin-top: 16px; }
+      .time { font-size: 92px; }
+      .s-value { font-size: 50px; }
+      .stats { margin-top: 12px; }
+      .countdowns { font-size: 20px; }
+      .chess-now { font-size: 56px; }
       .hour-table td { padding: 4px 0; }
       .h-temp { font-size: 34px; }
     }
@@ -162,7 +178,7 @@
     </tr></table>
   </section>
 
-  <section class="card chess">
+  <section id="chessCard" class="card chess">
     <div class="chess-top">
       <p class="label"><span id="chessName">Louis Shen</span> · Rapid chess ratings</p>
       <table class="ratings"><tr>
@@ -184,12 +200,12 @@
   </section>
 
   <section class="card hours">
-    <table class="hours-head"><tr>
+    <table id="hoursHead" class="hours-head"><tr>
       <td><p class="label" id="hoursTitle">Forecast</p></td>
-      <td class="right"><p id="wxTip" class="wx-tip"></p></td>
+      <td class="right"><p id="wxTip" class="wx-tip"></p><p id="airTip" class="air-tip"></p></td>
     </tr></table>
     <div id="hourRow"><p class="msg">Loading the weather…</p></div>
-    <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> · Ratings from the <a href="https://rating.englishchess.org.uk/">English Chess Federation</a> and <a href="https://ratings.fide.com/">FIDE</a> · House prices: HM Land Registry data © Crown copyright (OGL v3.0)</p>
+    <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> · Ratings: <a href="https://rating.englishchess.org.uk/">ECF</a>, <a href="https://ratings.fide.com/">FIDE</a> · House prices: HM Land Registry data © Crown copyright (OGL v3.0) · Air: <a href="https://londonair.org.uk/LondonAir/Forecast/">London Air</a>, Powered by TfL Open Data</p>
   </section>
 </main>
 
@@ -298,6 +314,7 @@
       }
     }
     $('countdowns').innerHTML = html;
+    fitChess();
   }
 
   /* ---------- Weather ---------- */
@@ -359,7 +376,8 @@
       html += '</tr>';
     }
     $('hourRow').innerHTML = html + '</table>';
-    $('hoursTitle').innerHTML = 'Every ' + CONFIG.step + ' hours · ' + CONFIG.place + ' · now ' + Math.round(data.current.temperature_2m) + '°';
+    // With the air pill showing, drop "Every 3 hours" (the box times show it) to keep the header on one line
+    $('hoursTitle').innerHTML = ($('airTip').innerHTML ? '' : 'Every ' + CONFIG.step + ' hours · ') + CONFIG.place + ' · now ' + Math.round(data.current.temperature_2m) + '°';
     $('wxTip').innerHTML = tipFor(maxRain, minT, maxT);
   }
 
@@ -394,6 +412,7 @@
       el.innerHTML = diff > 0 ? '▲ ' + diff : diff < 0 ? '▼ ' + (-diff) : '=';
       el.className = 'chess-change ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '');
     }
+    fitChess();
   }
 
   /* ---------- Important-date reminders (edit reminders.json) ---------- */
@@ -454,6 +473,7 @@
       html += '<p class="' + cls + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
     }
     $('reminders').innerHTML = html;
+    fitChess();
   }
 
   // Tap a reminder once to arm it, tap again within 5 seconds to tick it off.
@@ -529,6 +549,7 @@
     }
     $('sales').innerHTML = html;
     $('salesBox').style.display = html ? 'block' : 'none';
+    fitChess();
   }
 
   function loadSales() {
@@ -551,6 +572,115 @@
 
   function loadChess() { loadRating('ecf'); loadRating('fide'); }
 
+  /* ---------- Keep the chess card inside its space (iPad only) ----------
+     If it is too full, hide house sales first (keeping the first), then the furthest reminders,
+     and say "+N more". Items due today, the undo line and a reminder waiting for its second tap always stay.
+     (iOS 12 Safari centres overflowing content, which would cut off the ratings at the top.) */
+  function fitChess() {
+    if (!MODERN) { return; }
+    var card = $('chessCard');
+    var boxes = [{ box: $('sales'), noun: 'sale', all: ' new' }, { box: $('reminders'), noun: 'date', all: '' }];
+    var i, k, lines;
+    for (i = 0; i < boxes.length; i++) {   // undo the last fit
+      lines = boxes[i].box.childNodes;
+      for (k = lines.length - 1; k >= 0; k--) {
+        if (lines[k].className === 'more') { boxes[i].box.removeChild(lines[k]); } else if (lines[k].style) { lines[k].style.display = ''; }
+      }
+    }
+    card.className = 'card chess tight';
+    function full() { return card.scrollHeight > card.clientHeight + 1; }
+    if (!full()) { card.className = 'card chess'; return; }
+
+    function droppable(b) {
+      var out = [], kids = b.box.childNodes;
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c.nodeType !== 1 || /today|armed/.test(c.className) || c.getAttribute('data-undo')) { continue; }
+        out.push(c);
+      }
+      return out;
+    }
+    var sales = droppable(boxes[0]), rems = droppable(boxes[1]);
+    // Order to hide: later sales, later reminders, then the first sale, then the first reminder
+    var order = [];
+    for (k = sales.length - 1; k >= 1; k--) { order.push([0, sales[k]]); }
+    for (k = rems.length - 1; k >= 1; k--) { order.push([1, rems[k]]); }
+    if (sales.length) { order.push([0, sales[0]]); }
+    if (rems.length) { order.push([1, rems[0]]); }
+    var hidden = [0, 0], total = [sales.length, rems.length], more = [null, null];
+    for (k = 0; k < order.length && full(); k++) {
+      var g = order[k][0];
+      order[k][1].style.display = 'none';
+      hidden[g]++;
+      if (!more[g]) { more[g] = document.createElement('p'); more[g].className = 'more'; boxes[g].box.appendChild(more[g]); }
+      var n = hidden[g], noun = boxes[g].noun + (n > 1 ? 's' : '');
+      more[g].innerHTML = (n === total[g] ? n + boxes[g].all + ' ' + noun + (boxes[g].all ? '' : ' coming up') + ' (no room to show)' : '+' + n + ' more ' + noun);
+    }
+  }
+
+  /* ---------- Air pollution (London Air forecast via TfL; only shown on Moderate or worse days) ---------- */
+  var AIR_LEVEL = { 'low': 1, 'moderate': 2, 'high': 3, 'very high': 4 };
+  var AIR_NAMES = [['nO2Band', 'NO2'], ['o3Band', 'ozone'], ['pM10Band', 'PM10'], ['pM25Band', 'PM2.5'], ['sO2Band', 'SO2']];
+  var lastAir = null;
+
+  // "... valid from Tuesday 1 December to end of Wednesday 2 December GMT" -> [first day, last day] (ms).
+  // TfL's own fromDate/toDate fields have day and month swapped, so they are not used.
+  function airSpan(summary, now) {
+    var re = new RegExp('(\\d{1,2}) (' + MONTHS.join('|') + ')', 'g');
+    var found = [], m;
+    while ((m = re.exec(summary)) !== null) {
+      var mon = 0;
+      while (MONTHS[mon] !== m[2]) { mon++; }
+      var y = now.getFullYear();
+      if (mon - now.getMonth() > 6) { y--; } else if (now.getMonth() - mon > 6) { y++; }
+      found.push(new Date(y, mon, +m[1]).getTime());
+    }
+    return found.length ? [found[0], found[found.length - 1]] : null;
+  }
+
+  function airLevel(band) { return AIR_LEVEL[String(band || '').toLowerCase()] || 0; }
+
+  function showAir() {
+    var el = $('airTip'), best = null;
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    var list = (lastAir && lastAir.currentForecast) || [];
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i], level = airLevel(f.forecastBand);
+      if (level < 2) { continue; }
+      var span = airSpan(f.forecastSummary || '', now), when = '';
+      if (span) { when = (today >= span[0] && today <= span[1]) ? 'today' : (tomorrow >= span[0] && tomorrow <= span[1]) ? 'tomorrow' : ''; }
+      else { when = f.forecastType === 'Current' ? 'today' : f.forecastType === 'Future' ? 'tomorrow' : ''; }
+      if (when && (!best || level > best.level)) { best = { level: level, when: when, f: f }; }
+    }
+    var text = '';
+    if (best) {
+      var worst = [];
+      for (var k = 0; k < AIR_NAMES.length; k++) {
+        if (airLevel(best.f[AIR_NAMES[k][0]]) === best.level) { worst.push(AIR_NAMES[k][1]); }
+      }
+      // iPad: a short pill. Kindle (no pills, more room): also the pollutant.
+      text = ['', '', 'Moderate', 'HIGH', 'VERY HIGH'][best.level] + ' air pollution ' + best.when +
+        (!MODERN && worst.length ? ' (' + worst.join(', ') + ')' : '');
+    }
+    if (el.innerHTML === text) { return; }
+    el.innerHTML = text;
+    el.className = 'air-tip' + (best ? ' ' + ['', '', 'moderate', 'high', 'veryhigh'][best.level] : '');
+    $('hoursHead').className = 'hours-head' + (best ? ' with-air' : '');
+    if (lastWeather) { showWeather(lastWeather); }   // updates the header title
+  }
+
+  function loadAir() {
+    getJSON('https://api.tfl.gov.uk/AirQuality', function (data) {
+      lastAir = data;
+      showAir();
+      setTimeout(loadAir, 60 * 60 * 1000);
+    }, function () {
+      setTimeout(loadAir, 30 * 60 * 1000);   // keep showing the last forecast meanwhile
+    });
+  }
+
   /* ---------- Fresh start at 3am each day ---------- */
   function scheduleReload() {
     var now = new Date();
@@ -568,7 +698,10 @@
   fitOldScreen();
 
   // Redraw the forecast grid when the screen is turned
-  window.onresize = function () { fitOldScreen(); if (lastWeather) { showWeather(lastWeather); } };
+  window.onresize = function () { fitOldScreen(); if (lastWeather) { showWeather(lastWeather); } fitChess(); };
+  // Measure again once the web font has loaded (it changes line heights)
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitChess); }
+  setTimeout(fitChess, 3000);
 
   tick();
   setInterval(tick, 1000);
@@ -585,11 +718,12 @@
   })();
   $('bank').innerHTML = '£' + CONFIG.bank.toFixed(2);
   countdowns();
-  setInterval(function () { countdowns(); showReminders(); }, 10 * 60 * 1000);
+  setInterval(function () { countdowns(); showReminders(); showAir(); }, 10 * 60 * 1000);
   loadReminders();
   loadDone();
   loadSales();
   loadWeather();
+  loadAir();
   loadChess();
   scheduleReload();
 })();

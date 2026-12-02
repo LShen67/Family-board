@@ -10,10 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Each site is tried separately, so one slow site can't stop the other being saved
-      - run: python scripts/update_ecf.py
+      # Each site is tried separately, so one slow site can't stop the other being saved.
+      # FIDE is only fetched until this month's list is saved (see update_fide.py).
+      - id: ecf
+        run: python scripts/update_ecf.py
         continue-on-error: true
-      - run: python scripts/update_fide.py
+      - id: fide
+        run: python scripts/update_fide.py
         continue-on-error: true
       - name: Commit if changed
         run: |
@@ -24,3 +27,11 @@ jobs:
           git commit -m "Update chess ratings"
           git pull --rebase origin main
           git push
+      # After saving whatever worked, turn the run red if a site couldn't be read,
+      # so the failure shows up (and the watchdog workflow can open an issue).
+      - name: ECF site could not be read
+        if: always() && steps.ecf.outcome == 'failure'
+        run: exit 1
+      - name: FIDE site could not be read
+        if: always() && steps.fide.outcome == 'failure'
+        run: exit 1

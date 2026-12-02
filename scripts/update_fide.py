@@ -19,13 +19,23 @@ def text(cell):
 
 
 def main():
+    # FIDE publishes one rating list a month. Once this month's row is saved (by this script or by hand),
+    # there is nothing new to fetch until next month, so leave the site alone.
+    this_month = date.today().strftime("%b %Y")  # e.g. "Dec 2026"
+    try:
+        saved = json.load(open("fide.json", encoding="utf-8"))
+        if saved.get("rapid") and saved["rapid"][0]["month"] == this_month:
+            print("fide.json already has %s; nothing to fetch until next month." % this_month)
+            return
+    except (OSError, ValueError, KeyError, IndexError):
+        pass
     req = urllib.request.Request(URL, headers={"User-Agent": "family-board/1.0"})
-    for attempt in range(3):  # the rating sites are sometimes slow: try 3 times, 90 s each
+    for attempt in range(2):  # the site is sometimes slow: try twice, 60 s each
         try:
-            page = urllib.request.urlopen(req, timeout=90).read().decode("utf-8", "replace")
+            page = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "replace")
             break
         except OSError:
-            if attempt == 2:
+            if attempt == 1:
                 raise
             time.sleep(20)
     rows = []

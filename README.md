@@ -17,10 +17,11 @@ The page is plain HTML, CSS and older-style JavaScript, so it runs in Safari on 
 | `reminders.json` | Important dates. Shown on the board and sent as GitHub reminders |
 | `scripts/remind.py` / `.github/workflows/reminders.yml` | Daily job (07:03 UTC) that opens a GitHub issue when a date is due |
 | `sales.json` / `scripts/update_sales.py` / `.github/workflows/sales.yml` | Daily check (06:41 UTC) of HM Land Registry sold prices for Maunsel Street SW1P, Nottingham One NG1 and Cross Street SW13 0PS. New sales show on the board for 2 days, with habitable rooms and floor area from the EPC register (needs the `EPC_API_KEY` secret). Nottingham One alerts only for flats with 4+ habitable rooms (about 3 bedrooms) |
-| `fide.json` / `scripts/update_fide.py` | Latest FIDE rapid ratings (from ratings.fide.com), refreshed by the same daily job |
+| `fide.json` / `scripts/update_fide.py` | Latest FIDE rapid ratings (from ratings.fide.com), refreshed by the same daily job. FIDE publishes one list a month, so the site is only asked until this month's row is saved |
 | `ecf.json` | Latest ECF rapid ratings, read by the board |
 | `scripts/update_ecf.py` | Fetches the ratings from the ECF website |
-| `.github/workflows/ecf.yml` | Runs that script every day at 06:17 UTC |
+| `.github/workflows/ecf.yml` | Runs both rating scripts every day at 06:17 UTC. Saves whichever site worked, then turns the run red if a site couldn't be read |
+| `scripts/watchdog.py` / `.github/workflows/watchdog.yml` | After each data job: if it has failed twice in a row, opens one `board-problem` issue (GitHub notifies you); the next good run closes it |
 | `README.md` | This file |
 
 ## Settings
@@ -74,6 +75,8 @@ To leave the board, triple-click the Home button and enter the Guided Access pas
 
 - The weather updates every 15 minutes, and retries every 5 minutes if the connection drops.
 - The chess rating is re-read every 6 hours; GitHub refreshes `ecf.json` from the ECF website once a day.
+- The air pollution forecast (London Air, via the TfL API) is read every hour. A pill appears next to the weather tip only when today or tomorrow is forecast Moderate or worse.
+- If the chess card gets too full, the least urgent lines are hidden with a "+N more" note, so the forecast always stays on screen.
 - The page reloads itself at 3am each day.
 
 ## Privacy
@@ -83,6 +86,8 @@ On GitHub's free plan this repository is public, so anyone can read these files.
 ## Credits
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Air pollution forecast from [London Air](https://londonair.org.uk/LondonAir/Forecast/) (Imperial College London). Powered by TfL Open Data.
 Room counts: Energy Performance of Buildings Data, MHCLG, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 House prices: HM Land Registry Price Paid Data, © Crown copyright and database right, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 Chess ratings from the [English Chess Federation](https://rating.englishchess.org.uk/).
