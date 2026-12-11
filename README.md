@@ -50,6 +50,7 @@ Edit `reminders.json`. Each entry:
 - `date`: the first (or next) date, `YYYY-MM-DD`.
 - `repeat`: `yearly` (default), `quarterly` (every 3 months) or `none`.
 - `remind_days`: days before to remind (0 = on the day only; default 7).
+- `note` (optional): extra detail, e.g. how to book. It goes in the GitHub reminder; the board shows only the title.
 - The board shows the next 3 dates (within 60 days, or within `remind_days` if longer). Anything happening today is shown in bold.
 - **Tick off a reminder** on the board: tap it, then tap again within 5 seconds (an undo link shows for 10 seconds). This hides it on that screen only.
 - **Tick off everywhere**: close its GitHub issue (from the email or the GitHub app). A job (`reminder-done.yml`) adds it to `done.json`, so it disappears on every screen and no more reminders are sent for that date. Reopen the issue to undo.

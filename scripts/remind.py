@@ -61,9 +61,10 @@ def main():
         title = "Reminder: %s %s (%s)" % (item["title"], label, when.strftime("%a %-d %b %Y"))
         if title in existing:
             continue
-        body = ("%s is on %s.\n\nWhen it's done, **close this issue** to tick it off. It will then disappear "
+        body = ("%s is on %s.\n\n%sWhen it's done, **close this issue** to tick it off. It will then disappear "
                 "from the family board on every screen, and no more reminders will be sent for this date.\n\n"
-                "<!-- reminder-id: %s -->") % (item["title"], when.strftime("%A %-d %B %Y"), occurrence)
+                "<!-- reminder-id: %s -->") % (item["title"], when.strftime("%A %-d %B %Y"),
+                                               item["note"] + "\n\n" if item.get("note") else "", occurrence)
         call("POST", "/issues", {"title": title, "labels": ["reminder"], "body": body})
         print("Created:", title)
 
