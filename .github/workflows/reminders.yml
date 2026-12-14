@@ -1,7 +1,9 @@
 name: Important-date reminders
 on:
   schedule:
-    - cron: "3 7 * * *"   # every day at 07:03 UTC
+    - cron: "3 7 * * *"    # every day at 07:03 UTC
+    - cron: "33 9 * * *"   # backups: GitHub drops some scheduled runs; remind.py never opens the same issue twice
+    - cron: "3 13 * * *"
   workflow_dispatch:
 permissions:
   contents: read
