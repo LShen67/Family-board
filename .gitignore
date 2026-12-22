@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+
+# private files: opened from private/vault.enc while a job runs, never committed readable
+/private.json
+/ecf.json
+/fide.json

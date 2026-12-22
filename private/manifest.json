@@ -1,0 +1,23 @@
+{
+ "files": [
+  "private.json",
+  "ecf.json",
+  "fide.json",
+  "sales.json",
+  "sales_watch.json",
+  "board_settings.json",
+  "private_log.txt"
+ ],
+ "publish": {
+  "private/board.enc": [
+   "private.json",
+   "ecf.json",
+   "fide.json",
+   "sales.json",
+   "board_settings.json"
+  ]
+ },
+ "public": [
+  "done.json"
+ ]
+}

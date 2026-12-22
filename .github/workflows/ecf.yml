@@ -1,0 +1,56 @@
+name: Update chess ratings
+on:
+  schedule:
+    - cron: "17 6 * * *"   # every day at 06:17 UTC
+    - cron: "47 12 * * *"  # and at lunchtime, so new private details arrive the same day
+  push:
+    branches: [main]
+    paths: ["private/inbox/**", "private/requests/**"]   # an edit or a read request left for the build
+  workflow_dispatch:
+concurrency: private-vault
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography
+      # Who to look up, and the ratings themselves, are private: this repository only ever holds them encrypted
+      - name: Open the private files
+        run: |
+          python scripts/vault.py unseal
+          python scripts/private_seed.py
+        env:
+          PRIVATE_PASSPHRASE: ${{ secrets.PRIVATE_PASSPHRASE }}
+          BOARD_PRIVATE: ${{ secrets.BOARD_PRIVATE }}
+      # Each site is tried separately, so one slow site can't stop the other being saved.
+      # FIDE is only fetched until this month's list is saved (see update_fide.py).
+      - id: ecf
+        run: python scripts/update_ecf.py
+        continue-on-error: true
+      - id: fide
+        run: python scripts/update_fide.py
+        continue-on-error: true
+      - name: Seal the private files
+        if: always()
+        run: python scripts/vault.py seal
+        env:
+          PRIVATE_PASSPHRASE: ${{ secrets.PRIVATE_PASSPHRASE }}
+      - name: Commit if changed
+        run: |
+          git config user.name "family-board-bot"
+          git config user.email "family-board-bot@users.noreply.github.com"
+          git add private
+          git diff --cached --quiet && exit 0
+          git commit -m "Update private details (encrypted)"
+          git pull --rebase origin main
+          git push
+      # After saving whatever worked, turn the run red if a site couldn't be read,
+      # so the failure shows up (and the watchdog workflow can open an issue).
+      - name: ECF site could not be read
+        if: always() && steps.ecf.outcome == 'failure'
+        run: exit 1
+      - name: FIDE site could not be read
+        if: always() && steps.fide.outcome == 'failure'
+        run: exit 1

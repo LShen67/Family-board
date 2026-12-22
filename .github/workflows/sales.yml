@@ -1,0 +1,43 @@
+name: House sale prices
+on:
+  schedule:
+    - cron: "41 6 * * *"   # every day at 06:41 UTC
+  workflow_dispatch:
+    inputs:
+      test_epc:
+        description: "Only test the EPC room lookup (saves nothing)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: private-vault
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PRIVATE_PASSPHRASE: ${{ secrets.PRIVATE_PASSPHRASE }}   # private mode is on when this is set (scripts/vault.py)
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography
+      - run: python scripts/vault.py unseal
+      - name: Test EPC lookup
+        if: ${{ inputs.test_epc }}
+        run: python scripts/quiet.py scripts/update_sales.py --test-epc
+        env:
+          EPC_API_KEY: ${{ secrets.EPC_API_KEY }}
+      - name: Check for new sales
+        if: ${{ !inputs.test_epc }}
+        run: python scripts/quiet.py scripts/update_sales.py
+        env:
+          EPC_API_KEY: ${{ secrets.EPC_API_KEY }}
+      - run: python scripts/vault.py seal
+      - name: Commit if changed
+        if: ${{ !inputs.test_epc }}
+        run: |
+          git config user.name "family-board-bot"
+          git config user.email "family-board-bot@users.noreply.github.com"
+          git add -- $(python scripts/vault.py addlist)
+          git diff --cached --quiet && exit 0
+          git commit -m "Update house sales"
+          git pull --rebase origin main
+          git push

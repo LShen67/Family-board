@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Family board">
+<title>Family board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /*
+    Two layers:
+    1. Basic styles below work on old browsers (Kindle): tables, plain colours, no emoji.
+    2. The @supports block adds the iPad look (grid, colour themes, full-screen).
+       Old browsers don't understand @supports, so they skip it.
+  */
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #FFFFFF;
+    color: #111111;
+    font-family: "Fredoka", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  td { text-align: center; vertical-align: top; padding: 0; }
+
+  .board { padding: 12px 16px; }
+  .card { padding: 14px 0; border-bottom: 2px solid #999999; }
+  .card.hours { border-bottom: 0; }
+
+  .clock { text-align: center; }
+  .time { font-size: 104px; font-weight: 600; line-height: 1; }
+  .date { font-size: 30px; margin-top: 8px; }
+  .countdowns { margin-top: 12px; font-size: 20px; color: #444444; }
+  .countdowns p { margin-top: 4px; }
+  .reminders { margin-top: 6px; }
+  .reminders .tick { cursor: pointer; }
+  .reminders .armed { text-decoration: underline; font-weight: 600; }
+  .tick-note { font-size: 0.85em; cursor: pointer; }
+  .lock-form { margin-top: 8px; }
+  .lock-form input { font: inherit; font-size: 18px; padding: 6px 8px; width: 55%; border: 1px solid #999999; border-radius: 6px; }
+  .lock-form button { font: inherit; font-size: 18px; padding: 6px 12px; margin-left: 6px; border: 1px solid #555555; border-radius: 6px; background: #FFFFFF; }
+  .countdowns .today { font-weight: 600; color: #000000; }
+  .countdowns b { font-weight: 600; color: #111111; }
+  .stats { margin-top: 14px; }
+  .stats td { border-top: 1px solid #BBBBBB; padding-top: 8px; }
+  .stats td.first-not { border-left: 1px solid #BBBBBB; }
+  .s-label { font-size: 15px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
+  .s-value { font-size: 68px; font-weight: 600; line-height: 1.05; }
+  .badge { display: inline-block; vertical-align: middle; position: relative; top: -6px; margin-left: 8px; font-size: 13px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; line-height: 1; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(0,0,0,0.25); }
+  .badge.bronze { background: #CD7F32; color: #2B1600; }
+  .badge.silver { background: #C9CED6; color: #1E242B; }
+  .badge.gold { background: #F2C230; color: #2A1F00; }
+  .badge.platinum { background: #E8ECF2; color: #1C2230; border-color: #8A93A3; box-shadow: inset 0 0 0 2px #FFFFFF; }
+
+  .label { font-size: 16px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
+  .chess-top { text-align: center; }
+  .chess-big { margin-top: 6px; }
+  .chess-name { font-size: 30px; font-weight: 600; margin-top: 4px; }
+  .chess-now { font-size: 64px; font-weight: 600; line-height: 1; }
+  .ratings { margin-top: 8px; }
+  .ratings td.first-not { border-left: 1px solid #BBBBBB; }
+  .r-label { font-size: 18px; font-weight: 600; color: #555555; }
+  .r-label span { font-weight: 400; }
+  .chess-change { font-size: 24px; margin-left: 8px; }
+  .months { margin-top: 10px; }
+  .months td { padding-top: 6px; border-left: 1px solid #BBBBBB; }
+  .months td.first { border-left: 0; }
+  .m-rating { font-size: 30px; font-weight: 600; }
+  .m-month { font-size: 18px; color: #555555; }
+  .note { font-size: 13px; color: #666666; margin-top: 8px; text-align: center; }
+  .upcoming { margin-top: 16px; padding-top: 12px; border-top: 1px solid #BBBBBB; text-align: center; }
+  .upcoming .countdowns { margin-top: 6px; }
+
+  .hours-head td { text-align: left; vertical-align: middle; }
+  .hours-head td.right { text-align: right; }
+  .wx-tip { font-size: 18px; font-weight: 600; }
+  .air-tip { font-size: 18px; font-weight: 600; margin-top: 4px; }
+  .air-tip:empty { display: none; }
+  .more { font-size: 0.85em; }
+  .hour-table { margin-top: 8px; }
+  .hour-table td { padding: 10px 0; border-left: 1px solid #BBBBBB; }
+  .hour-table td.first { border-left: 0; }
+  .hour-table tr.gap td { border-top: 1px solid #BBBBBB; }
+  .h-time { font-size: 22px; color: #555555; }
+  .h-icon { font-size: 22px; font-weight: 600; line-height: 1.6; }
+  .h-temp { font-size: 40px; font-weight: 600; line-height: 1.1; }
+  .h-rain { font-size: 18px; color: #555555; }
+  .msg { font-size: 24px; color: #555555; padding: 20px 0; text-align: center; }
+  .credit { font-size: 12px; color: #666666; margin-top: 10px; }
+  .credit a { color: inherit; }
+
+  /* ===== Modern browsers (iPad): colours, cards, emoji icons, fills the screen ===== */
+  @supports (display: grid) {
+    :root {
+      --bg: #D9E9F2; --card: #FFFFFF; --ink: #22325A; --soft: #5A6B8C;
+      --panel: #22325A; --panel-ink: #F4F7FB; --line: #DCE6EE; --sun: #F2B632;
+      --up: #2E8B57; --down: #C0392B;
+    }
+    body.night {
+      --bg: #121933; --card: #1E2848; --ink: #E4EAF6; --soft: #9AA8C6;
+      --panel: #0B1029; --panel-ink: #C9D2E6; --line: #2D3961;
+      --up: #6FCF97; --down: #F28B82;
+    }
+    html, body { height: 100%; }
+    body { background: var(--bg); color: var(--ink); overflow: hidden; user-select: none; }
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      /* Top cards take their natural height, but may shrink so the forecast always keeps at least 280px */
+      grid-template-rows: minmax(0, auto) minmax(280px, 1fr);
+      grid-template-areas: "clock chess" "hours hours";
+      gap: 16px;
+      height: 100vh;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .card { background: var(--card); border: 0; border-radius: 20px; padding: 20px 24px; box-sizing: border-box; }
+    .clock { grid-area: clock; background: var(--panel); color: var(--panel-ink); display: flex; flex-direction: column; justify-content: center; }
+    .time { font-size: 128px; font-variant-numeric: tabular-nums; }
+    .countdowns, .countdowns b { color: inherit; }
+    .countdowns { font-size: 23px; opacity: 0.9; }
+    .upcoming { border-color: var(--line); }
+    .countdowns .today { color: inherit; opacity: 1; }
+    #sales { font-size: 16px; }
+    #sales p { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .more { opacity: 0.75; }
+    .stats { margin-top: 28px; }
+    .stats td { border-color: rgba(255,255,255,0.25); }
+    .s-label { color: inherit; opacity: 0.7; }
+    .chess { grid-area: chess; display: flex; flex-direction: column; justify-content: space-evenly; }
+    /* Never let a card spill over the forecast. fitChess() hides the least urgent lines if the chess card is too full. */
+    .clock, .chess { min-height: 0; overflow: hidden; }
+    .chess.tight { justify-content: flex-start; }
+    .label, .m-month, .note, .h-time, .h-rain, .msg, .credit { color: var(--soft); }
+    .months td, .hour-table td, .ratings td { border-color: var(--line); }
+    .r-label { color: var(--soft); }
+    .months { border-top: 2px solid var(--line); }
+    .hours { grid-area: hours; display: flex; flex-direction: column; }
+    #hourRow { flex: 1; display: flex; }
+    .hour-table { height: 100%; }
+    .hour-table td { vertical-align: middle; }
+    .h-icon { font-size: 52px; font-weight: 400; line-height: 1.2; }
+    .wx-tip { display: inline-block; background: var(--sun); color: #2A2208; border-radius: 999px; padding: 4px 16px; font-weight: 400; }
+    .wx-tip:empty { display: none; }
+    .hours-head td.right { white-space: nowrap; }
+    .hours-head.with-air td.right { width: 66%; }   /* room for both pills on one line */
+    .air-tip { display: inline-block; margin: 0 0 0 8px; border-radius: 999px; padding: 4px 16px; font-weight: 400; }
+    .air-tip.moderate { background: #F5A04A; color: #2A1600; }
+    .air-tip.high { background: #D0342C; color: #FFFFFF; }
+    .air-tip.veryhigh { background: #7B3FA0; color: #FFFFFF; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    @media (orientation: portrait) {
+      .board { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, auto) minmax(368px, 1fr); grid-template-areas: "clock" "chess" "hours"; }
+      .h-icon { font-size: 36px; }
+      .time { font-size: 92px; }
+      .s-value { font-size: 50px; }
+      .stats { margin-top: 12px; }
+      .countdowns { font-size: 20px; }
+      .chess-now { font-size: 56px; }
+      .hour-table td { padding: 4px 0; }
+      .h-temp { font-size: 34px; }
+    }
+  }
+</style>
+</head>
+<body class="day">
+<main class="board">
+  <section class="card clock">
+    <p class="time"><span id="time">--:--</span></p>
+    <p id="date" class="date"></p>
+    <table class="stats"><tr>
+      <td style="width:36%"><p class="s-label">Digs</p><p class="s-value"><span id="digs"></span><span id="digsBadge" class="badge" style="display:none"></span></p></td>
+      <td class="first-not"><p class="s-label">Bank account</p><p id="bank" class="s-value"></p></td>
+    </tr></table>
+  </section>
+
+  <section id="chessCard" class="card chess">
+    <div class="chess-top" id="chessTop" style="display:none">
+      <p class="label" id="chessLabel">Rapid chess ratings</p>
+      <table class="ratings"><tr>
+        <td><p class="r-label">ECF <span id="ecfMonth"></span></p>
+          <p class="chess-big"><span id="ecfNow" class="chess-now">–</span><span id="ecfChange" class="chess-change"></span></p></td>
+        <td class="first-not"><p class="r-label">FIDE <span id="fideMonth"></span></p>
+          <p class="chess-big"><span id="fideNow" class="chess-now">–</span><span id="fideChange" class="chess-change"></span></p></td>
+      </tr></table>
+    </div>
+    <div class="upcoming">
+      <p class="label">Coming up</p>
+      <div id="countdowns" class="countdowns"></div>
+      <div id="reminders" class="countdowns reminders"></div>
+    </div>
+    <div id="lockBox" class="upcoming" style="display:none">
+      <p class="label" id="lockMsg">Names and chess ratings are locked</p>
+      <form id="lockForm" class="lock-form"><input id="lockPass" type="password" autocomplete="off" placeholder="Passphrase"><button type="submit">Unlock</button></form>
+    </div>
+    <div id="salesBox" class="upcoming" style="display:none">
+      <p class="label">House sales · new</p>
+      <div id="sales" class="countdowns"></div>
+    </div>
+  </section>
+
+  <section class="card hours">
+    <table id="hoursHead" class="hours-head"><tr>
+      <td><p class="label" id="hoursTitle">Forecast</p></td>
+      <td class="right"><p id="wxTip" class="wx-tip"></p><p id="airTip" class="air-tip"></p></td>
+    </tr></table>
+    <div id="hourRow"><p class="msg">Loading the weather…</p></div>
+    <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> · Ratings: <a href="https://rating.englishchess.org.uk/">ECF</a>, <a href="https://ratings.fide.com/">FIDE</a> · House prices: HM Land Registry data © Crown copyright (OGL v3.0) · Air: <a href="https://londonair.org.uk/LondonAir/Forecast/">London Air</a>, Powered by TfL Open Data</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== Edit these settings ===== */
+  var CONFIG = {
+    place: 'London',    // replaced by board_settings.json (private in private mode)
+    latitude: 51.5072,
+    longitude: -0.1276,
+    hours: 8,           // forecast boxes
+    step: 3,            // hours between boxes
+    nightFrom: 19,      // dark theme from 7pm (iPad only)
+    nightUntil: 7,      // until 7am
+
+    /* Update these two numbers by hand */
+    digs: 91,
+    bank: 185.00        // pounds
+  };
+
+  /* Holiday countdowns. Each date is the first day off (year, month 1-12, day).
+     Names are not kept in this public file: "who" is looked up in the private details once the screen is unlocked. */
+  var HOLIDAYS = [
+    { who: 'k1', label: 'Child 1', breaks: [
+      ['Day of Play', 2026, 11, 23],
+      ['Christmas holiday', 2026, 12, 12],
+      ['Half term', 2027, 2, 13],
+      ['Easter holiday', 2027, 3, 25],
+      ['Bank holiday', 2027, 5, 3],
+      ['Half term', 2027, 5, 29],
+      ['Summer holiday', 2027, 7, 8],
+      ['Half term', 2027, 10, 14],
+      ['Christmas holiday', 2027, 12, 11]
+    ] },
+    { who: 'k2', label: 'Child 2', breaks: [
+      ['Christmas holiday', 2026, 12, 11],
+      ['Half term', 2027, 2, 13],
+      ['Easter holiday', 2027, 3, 25],
+      ['Bank holiday', 2027, 5, 3],
+      ['Half term', 2027, 5, 29],
+      ['Summer holiday', 2027, 7, 17]
+    ] }
+  ];
+  /* =============================== */
+
+  // Modern browsers get emoji and colour themes; older ones (Kindle) get words.
+  var MODERN = !!(window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var lastWeather = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var PRIV = { names: {}, reminders: {} };   // filled from the private details once this screen is unlocked
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function portrait() { return (window.innerHeight || 0) > (window.innerWidth || 0); }
+
+  function getJSON(url, ok, fail) {
+    var xhr = new XMLHttpRequest();
+    var done = false;
+    function bad() { if (!done) { done = true; fail(); } }
+    xhr.open('GET', url, true);
+    try { xhr.timeout = 15000; } catch (e) {}
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4 || done) { return; }
+      if (xhr.status === 200) {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        if (data) { done = true; ok(data); return; }
+      }
+      bad();
+    };
+    xhr.onerror = bad;
+    xhr.ontimeout = bad;
+    setTimeout(bad, 20000);
+    xhr.send();
+  }
+
+  /* ---------- Clock ---------- */
+  function tick() {
+    var d = new Date();
+    var h = d.getHours();
+    $('time').innerHTML = pad(h) + ':' + pad(d.getMinutes());
+    $('date').innerHTML = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    if (MODERN) {
+      var theme = (h >= CONFIG.nightFrom || h < CONFIG.nightUntil) ? 'night' : 'day';
+      if (document.body.className !== theme) { document.body.className = theme; }
+    }
+  }
+
+  /* ---------- Holiday countdowns ---------- */
+  function countdowns() {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var html = '';
+    for (var i = 0; i < HOLIDAYS.length; i++) {
+      var list = HOLIDAYS[i].breaks;
+      for (var j = 0; j < list.length; j++) {
+        var b = list[j];
+        var days = Math.round((new Date(b[1], b[2] - 1, b[3]).getTime() - today) / 86400000);
+        if (days >= 0) {
+          var when = days === 0 ? 'starts today!' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+          html += '<p' + (days === 0 ? ' class="today"' : '') + '><b>' + esc(PRIV.names[HOLIDAYS[i].who] || HOLIDAYS[i].label) + '</b> · ' + b[0] + ' ' + when + '</p>';
+          break;
+        }
+      }
+    }
+    $('countdowns').innerHTML = html;
+    fitChess();
+  }
+
+  /* ---------- Weather ---------- */
+  function icon(code, isDay) {
+    var e, w;
+    if (code === 0) { e = isDay ? '☀️' : '🌙'; w = isDay ? 'Sunny' : 'Clear'; }
+    else if (code === 1 || code === 2) { e = isDay ? '⛅' : '☁️'; w = 'Some cloud'; }
+    else if (code === 3) { e = '☁️'; w = 'Cloudy'; }
+    else if (code === 45 || code === 48) { e = '🌫️'; w = 'Fog'; }
+    else if (code >= 51 && code <= 57) { e = '🌦️'; w = 'Drizzle'; }
+    else if (code >= 61 && code <= 67) { e = '🌧️'; w = 'Rain'; }
+    else if (code >= 71 && code <= 77) { e = '❄️'; w = 'Snow'; }
+    else if (code >= 80 && code <= 82) { e = '🌦️'; w = 'Showers'; }
+    else if (code === 85 || code === 86) { e = '🌨️'; w = 'Snow'; }
+    else if (code >= 95) { e = '⛈️'; w = 'Storm'; }
+    else { e = '🌡️'; w = ''; }
+    return MODERN ? e : w;
+  }
+
+  function tipFor(maxRain, minTemp, maxTemp) {
+    if (maxRain >= 50) { return 'Rain likely. Take an umbrella.'; }
+    if (minTemp <= 2) { return 'Frosty. Hats and gloves.'; }
+    if (maxTemp < 10) { return 'Chilly. Wear a warm coat.'; }
+    if (maxTemp >= 22) { return 'Warm. Sun cream on.'; }
+    return 'Jacket weather.';
+  }
+
+  function showWeather(data) {
+    var hr = data.hourly;
+    var nowHour = data.current.time.slice(0, 13);
+    var start = 0;
+    while (start < hr.time.length && hr.time[start].slice(0, 13) <= nowHour) { start++; }
+
+    var cells = [];
+    var maxRain = 0, minT = 99, maxT = -99;
+    for (var n = 0; n < CONFIG.hours; n++) {
+      var i = start + n * CONFIG.step;
+      if (i >= hr.time.length) { break; }
+      var t = Math.round(hr.temperature_2m[i]);
+      var rain = hr.precipitation_probability[i] || 0;
+      if (rain > maxRain) { maxRain = rain; }
+      if (t < minT) { minT = t; }
+      if (t > maxT) { maxT = t; }
+      cells.push(
+        '<p class="h-time">' + hr.time[i].slice(11, 16) + '</p>' +
+        '<p class="h-icon">' + icon(hr.weather_code[i], hr.is_day[i] === 1) + '</p>' +
+        '<p class="h-temp">' + t + '°</p>' +
+        '<p class="h-rain">' + (MODERN ? '💧 ' : '') + rain + '%' + (MODERN ? '' : ' rain') + '</p>');
+    }
+
+    // Portrait: 2 rows of 4. Landscape: 1 row of 8.
+    var perRow = portrait() ? Math.ceil(cells.length / 2) : cells.length;
+    var html = '<table class="hour-table">';
+    for (var r = 0; r < cells.length; r += perRow) {
+      html += '<tr' + (r > 0 ? ' class="gap"' : '') + '>';
+      for (var c = r; c < r + perRow; c++) {
+        html += '<td' + (c === r ? ' class="first"' : '') + '>' + (cells[c] || '') + '</td>';
+      }
+      html += '</tr>';
+    }
+    $('hourRow').innerHTML = html + '</table>';
+    // With the air pill showing, drop "Every 3 hours" (the box times show it) to keep the header on one line
+    $('hoursTitle').innerHTML = ($('airTip').innerHTML ? '' : 'Every ' + CONFIG.step + ' hours · ') + CONFIG.place + ' · now ' + Math.round(data.current.temperature_2m) + '°';
+    $('wxTip').innerHTML = tipFor(maxRain, minT, maxT);
+  }
+
+  var wxTimer = null;
+  function setPlace(p) {   // from board_settings.json, or the private details; true if the place changed
+    if (!p || !p.latitude || p.latitude === CONFIG.latitude) { return false; }
+    CONFIG.place = p.place; CONFIG.latitude = p.latitude; CONFIG.longitude = p.longitude;
+    return true;
+  }
+  function loadWeather() {
+    clearTimeout(wxTimer);
+    var url = 'https://api.open-meteo.com/v1/forecast' +
+      '?latitude=' + CONFIG.latitude + '&longitude=' + CONFIG.longitude +
+      '&current=temperature_2m' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+      '&timezone=Europe%2FLondon&forecast_days=2';
+    getJSON(url, function (data) {
+      lastWeather = data;
+      showWeather(data);
+      wxTimer = setTimeout(loadWeather, 15 * 60 * 1000);
+    }, function () {
+      $('hourRow').innerHTML = '<p class="msg">Weather unavailable. Trying again in 5 minutes.</p>';
+      $('wxTip').innerHTML = '';
+      wxTimer = setTimeout(loadWeather, 5 * 60 * 1000);
+    });
+  }
+
+  /* ---------- Chess ratings (they arrive with the private details: see loadPrivate) ---------- */
+  function num(r) { return parseInt(r, 10); }
+
+  // Current month's rating and the change from the previous month
+  function showRating(key, data) {
+    var r = data.rapid;
+    $(key + 'Now').innerHTML = num(r[0].rating);
+    $(key + 'Month').innerHTML = '· ' + r[0].month;
+    var el = $(key + 'Change');
+    if (r.length > 1) {
+      var diff = num(r[0].rating) - num(r[1].rating);
+      el.innerHTML = diff > 0 ? '▲ ' + diff : diff < 0 ? '▼ ' + (-diff) : '=';
+      el.className = 'chess-change ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '');
+    }
+    fitChess();
+  }
+
+  /* ---------- Important-date reminders ----------
+     reminders.json is public, so each entry has only an id, its dates and a general label ("Birthday").
+     The real title is in the private details and shows once this screen is unlocked. */
+  function reminderTitle(r) { var d = PRIV.reminders[r.id]; return esc((d && d.title) || r['public'] || 'Reminder'); }
+  function titleOfId(id) {
+    var key = id.split('|')[0];
+    for (var i = 0; i < reminderList.length; i++) { if (reminderList[i].id === key) { return reminderTitle(reminderList[i]); } }
+    return 'reminder';
+  }
+  var REMINDER_WINDOW = 60;   // show dates coming up within this many days
+  var reminderList = [];
+
+  // Next occurrence on or after today. repeat: "yearly" (default), "quarterly" or "none".
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  // Next occurrence on or after today: { days, id }. The id ("r07|YYYY-MM-DD") marks one occurrence as done.
+  function nextOccurrence(item, today) {
+    var p = item.date.split('-');
+    var y, m, d;
+    if (p.length === 3) { y = +p[0]; m = +p[1] - 1; d = +p[2]; } else { y = new Date(today).getFullYear(); m = +p[0] - 1; d = +p[1]; }
+    var repeat = item.repeat || (item.yearly === false ? 'none' : 'yearly');
+    var step = repeat === 'quarterly' ? 3 : repeat === 'yearly' ? 12 : 0;
+    var dt = new Date(y, m, d);
+    var guard = 0;
+    while (step && dt.getTime() < today && guard++ < 400) { m += step; dt = new Date(y, m, d); }
+    return {
+      days: Math.round((dt.getTime() - today) / 86400000),
+      id: item.id + '|' + dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate())
+    };
+  }
+
+  // Ticked-off reminders: shared ones come from done.json (closing the GitHub issue),
+  // local ones are ticked on this screen and kept in this browser.
+  var sharedDone = {};
+  var LOCAL_KEY = 'familyboard.done';
+  function localDone() {
+    try { return JSON.parse(window.localStorage.getItem(LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveLocalDone(map) {
+    try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  var armedId = null, armedTimer = null, undoId = null, undoTimer = null;
+
+  function showReminders() {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var mine = localDone();
+    var up = [];
+    for (var i = 0; i < reminderList.length; i++) {
+      var o = nextOccurrence(reminderList[i], today);
+      if (sharedDone[o.id] || mine[o.id]) { continue; }
+      if (o.days >= 0 && o.days <= Math.max(REMINDER_WINDOW, reminderList[i].remind_days || 0)) { up.push({ r: reminderList[i], days: o.days, id: o.id }); }
+    }
+    up.sort(function (a, b) { return a.days - b.days; });
+    var html = '';
+    if (undoId) {
+      html += '<p class="tick-note" data-undo="1">✓ Ticked off ' + titleOfId(undoId) + ' · tap to undo</p>';
+    }
+    for (var j = 0; j < up.length && j < 3; j++) {
+      var it = up[j];
+      var cls = 'tick' + (it.days === 0 ? ' today' : '') + (it.id === armedId ? ' armed' : '');
+      var when = it.days === 0 ? 'today!' : it.days === 1 ? 'tomorrow' : 'in ' + it.days + ' days';
+      var label = it.id === armedId ? 'Tap again to tick off: ' + reminderTitle(it.r) : (MODERN ? '🔔 ' : '') + reminderTitle(it.r) + ' ' + when;
+      html += '<p class="' + cls + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
+    }
+    $('reminders').innerHTML = html;
+    fitChess();
+  }
+
+  // Tap a reminder once to arm it, tap again within 5 seconds to tick it off.
+  $('reminders').onclick = function (e) {
+    var el = (e || window.event).target || (e || window.event).srcElement;
+    while (el && el.tagName !== 'P') { el = el.parentNode; }
+    if (!el) { return; }
+    if (el.getAttribute('data-undo')) {
+      var map = localDone();
+      delete map[undoId];
+      saveLocalDone(map);
+      undoId = null;
+      showReminders();
+      return;
+    }
+    var id = el.getAttribute('data-id');
+    if (!id) { return; }
+    clearTimeout(armedTimer);
+    if (armedId === id) {
+      var m2 = localDone();
+      m2[id] = new Date().getTime();
+      saveLocalDone(m2);
+      armedId = null;
+      undoId = id;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(function () { undoId = null; showReminders(); }, 10000);
+    } else {
+      armedId = id;
+      armedTimer = setTimeout(function () { armedId = null; showReminders(); }, 5000);
+    }
+    showReminders();
+  };
+
+  function loadReminders() {
+    getJSON('reminders.json?t=' + new Date().getTime(), function (data) {
+      reminderList = data;
+      showReminders();
+      setTimeout(loadReminders, 6 * 60 * 60 * 1000);
+    }, function () {
+      setTimeout(loadReminders, 30 * 60 * 1000);
+    });
+  }
+
+  function loadDone() {
+    getJSON('done.json?t=' + new Date().getTime(), function (data) {
+      sharedDone = {};
+      var list = data.done || [];
+      for (var i = 0; i < list.length; i++) { sharedDone[list[i]] = true; }
+      showReminders();
+      setTimeout(loadDone, 30 * 60 * 1000);
+    }, function () {
+      setTimeout(loadDone, 30 * 60 * 1000);
+    });
+  }
+
+  /* ---------- House sales (sales.json is refreshed daily from HM Land Registry) ---------- */
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function money(n) { return '£' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function ymd(str) { var p = str.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+  function showSales(data) {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var html = '';
+    var list = data.updates || [];
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i];
+      var age = Math.round((today - ymd(u.found).getTime()) / 86400000);
+      if (age < 0 || age > 1) { continue; }   // only sales found in the last 2 days
+      var sold = ymd(u.sold);
+      var extra = (u.rooms ? ' · ' + u.rooms + ' rooms' : '') + (u.area ? ' · ' + u.area + ' m²' : '');
+      html += '<p><b>' + u.place + '</b> · ' + u.address.split(',')[0] + ' sold ' + money(u.price) + ' (' + MON[sold.getMonth()] + ' ' + sold.getFullYear() + ')' + extra + '</p>';
+    }
+    $('sales').innerHTML = html;
+    $('salesBox').style.display = html ? 'block' : 'none';
+    fitChess();
+  }
+
+  function loadSales() {
+    getJSON('sales.json?t=' + new Date().getTime(), function (data) {
+      showSales(data);
+      setTimeout(loadSales, 3 * 60 * 60 * 1000);
+    }, function () {
+      setTimeout(loadSales, 30 * 60 * 1000);
+    });
+  }
+
+  /* ---------- Private details: names, chess ratings, reminder titles ----------
+     This repository is public, so these are kept in it only as ciphertext (private/board.enc, written by
+     scripts/vault.py with AES-256-GCM), with the house sales and the weather's place. The passphrase is typed once on this screen; only the key made from it
+     (PBKDF2-SHA256) is kept in this browser. Without it the board shows general labels and no chess ratings. */
+  var KEY_STORE = 'familyboard.key';
+  var subtle = window.crypto && (window.crypto.subtle || window.crypto.webkitSubtle);
+  var lockedEnv = null;
+  function b64bytes(str) { var bin = window.atob(str), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) { a[i] = bin.charCodeAt(i); } return a; }
+  function bytesB64(a) { var out = ''; for (var i = 0; i < a.length; i++) { out += String.fromCharCode(a[i]); } return window.btoa(out); }
+  function utf8Bytes(str) { var bin = unescape(encodeURIComponent(str)), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) { a[i] = bin.charCodeAt(i); } return a; }
+  function utf8Text(a) { var bin = ''; for (var i = 0; i < a.length; i++) { bin += String.fromCharCode(a[i]); } return decodeURIComponent(escape(bin)); }
+  function savedKey() { try { return JSON.parse(window.localStorage.getItem(KEY_STORE) || 'null'); } catch (e) { return null; } }
+  function openEnvelope(env, rawKey, ok, fail) {
+    try {
+      subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']).then(function (k) {
+        return subtle.decrypt({ name: 'AES-GCM', iv: b64bytes(env.iv) }, k, b64bytes(env.data));
+      }).then(function (buf) { ok(JSON.parse(utf8Text(new Uint8Array(buf)))); }, fail);
+    } catch (e) { fail(); }
+  }
+  function deriveKey(pass, env, ok, fail) {
+    try {
+      subtle.importKey('raw', utf8Bytes(pass), { name: 'PBKDF2' }, false, ['deriveBits']).then(function (km) {
+        return subtle.deriveBits({ name: 'PBKDF2', salt: b64bytes(env.salt), iterations: env.rounds, hash: { name: 'SHA-256' } }, km, 256);
+      }).then(function (bits) { ok(new Uint8Array(bits)); }, fail);
+    } catch (e) { fail(); }
+  }
+  function applyPrivate(files) {
+    var p = {}, any = false, keys = ['ecf', 'fide'];
+    try { p = JSON.parse(files['private.json'] || '{}') || {}; } catch (e) { p = {}; }
+    PRIV = { names: p.names || {}, reminders: p.reminders || {} };
+    $('chessLabel').innerHTML = (p.chess && p.chess.name ? esc(p.chess.name) + ' · ' : '') + 'Rapid chess ratings';
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var d = JSON.parse(files[keys[i] + '.json'] || 'null');
+        if (d && d.rapid && d.rapid.length) { showRating(keys[i], d); any = true; }
+      } catch (e) {}
+    }
+    try { if (setPlace(JSON.parse(files['board_settings.json'] || 'null'))) { loadWeather(); } } catch (e) {}
+    try { var sold = JSON.parse(files['sales.json'] || 'null'); if (sold) { showSales(sold); } } catch (e) {}
+    $('chessTop').style.display = any ? '' : 'none';
+    $('lockBox').style.display = 'none';
+    lockedEnv = null;
+    countdowns();
+    showReminders();
+  }
+  function showLock(env, msg) {
+    lockedEnv = env;
+    $('lockMsg').innerHTML = msg || 'Names and chess ratings are locked';
+    $('lockForm').style.display = subtle ? '' : 'none';
+    $('lockBox').style.display = '';
+    fitChess();
+  }
+  $('lockForm').onsubmit = function (e) {
+    if (e && e.preventDefault) { e.preventDefault(); }
+    var pass = $('lockPass').value, env = lockedEnv;
+    if (!pass || !env) { return false; }
+    $('lockMsg').innerHTML = 'Unlocking…';
+    deriveKey(pass, env, function (raw) {
+      openEnvelope(env, raw, function (files) {
+        try { window.localStorage.setItem(KEY_STORE, JSON.stringify({ salt: env.salt, key: bytesB64(raw) })); } catch (err) {}
+        $('lockPass').value = '';
+        applyPrivate(files);
+      }, function () { showLock(env, 'That passphrase didn\'t work. Try again'); });
+    }, function () { showLock(env, 'This screen can\'t unlock private details'); });
+    return false;
+  };
+  function loadPrivate() {
+    getJSON('private/board.enc?t=' + new Date().getTime(), function (env) {
+      var k = savedKey();
+      if (!subtle) { showLock(env, 'Private details need a newer browser'); }
+      else if (k && k.salt === env.salt) {
+        openEnvelope(env, b64bytes(k.key), applyPrivate, function () {
+          try { window.localStorage.removeItem(KEY_STORE); } catch (err) {}
+          showLock(env);
+        });
+      } else { showLock(env); }
+      setTimeout(loadPrivate, 6 * 60 * 60 * 1000);
+    }, function () {
+      setTimeout(loadPrivate, 30 * 60 * 1000);   // nothing private has been published yet
+    });
+  }
+
+  /* ---------- Keep the chess card inside its space (iPad only) ----------
+     If it is too full, hide house sales first (keeping the first), then the furthest reminders,
+     and say "+N more". Items due today, the undo line and a reminder waiting for its second tap always stay.
+     (iOS 12 Safari centres overflowing content, which would cut off the ratings at the top.) */
+  function fitChess() {
+    if (!MODERN) { return; }
+    var card = $('chessCard');
+    var boxes = [{ box: $('sales'), noun: 'sale', all: ' new' }, { box: $('reminders'), noun: 'date', all: '' }];
+    var i, k, lines;
+    for (i = 0; i < boxes.length; i++) {   // undo the last fit
+      lines = boxes[i].box.childNodes;
+      for (k = lines.length - 1; k >= 0; k--) {
+        if (lines[k].className === 'more') { boxes[i].box.removeChild(lines[k]); } else if (lines[k].style) { lines[k].style.display = ''; }
+      }
+    }
+    card.className = 'card chess tight';
+    function full() { return card.scrollHeight > card.clientHeight + 1; }
+    if (!full()) { card.className = 'card chess'; return; }
+
+    function droppable(b) {
+      var out = [], kids = b.box.childNodes;
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c.nodeType !== 1 || /today|armed/.test(c.className) || c.getAttribute('data-undo')) { continue; }
+        out.push(c);
+      }
+      return out;
+    }
+    var sales = droppable(boxes[0]), rems = droppable(boxes[1]);
+    // Order to hide: later sales, later reminders, then the first sale, then the first reminder
+    var order = [];
+    for (k = sales.length - 1; k >= 1; k--) { order.push([0, sales[k]]); }
+    for (k = rems.length - 1; k >= 1; k--) { order.push([1, rems[k]]); }
+    if (sales.length) { order.push([0, sales[0]]); }
+    if (rems.length) { order.push([1, rems[0]]); }
+    var hidden = [0, 0], total = [sales.length, rems.length], more = [null, null];
+    for (k = 0; k < order.length && full(); k++) {
+      var g = order[k][0];
+      order[k][1].style.display = 'none';
+      hidden[g]++;
+      if (!more[g]) { more[g] = document.createElement('p'); more[g].className = 'more'; boxes[g].box.appendChild(more[g]); }
+      var n = hidden[g], noun = boxes[g].noun + (n > 1 ? 's' : '');
+      more[g].innerHTML = (n === total[g] ? n + boxes[g].all + ' ' + noun + (boxes[g].all ? '' : ' coming up') + ' (no room to show)' : '+' + n + ' more ' + noun);
+    }
+  }
+
+  /* ---------- Air pollution (London Air forecast via TfL; only shown on Moderate or worse days) ---------- */
+  var AIR_LEVEL = { 'low': 1, 'moderate': 2, 'high': 3, 'very high': 4 };
+  var AIR_NAMES = [['nO2Band', 'NO2'], ['o3Band', 'ozone'], ['pM10Band', 'PM10'], ['pM25Band', 'PM2.5'], ['sO2Band', 'SO2']];
+  var lastAir = null;
+
+  // "... valid from Tuesday 1 December to end of Wednesday 2 December GMT" -> [first day, last day] (ms).
+  // TfL's own fromDate/toDate fields have day and month swapped, so they are not used.
+  function airSpan(summary, now) {
+    var re = new RegExp('(\\d{1,2}) (' + MONTHS.join('|') + ')', 'g');
+    var found = [], m;
+    while ((m = re.exec(summary)) !== null) {
+      var mon = 0;
+      while (MONTHS[mon] !== m[2]) { mon++; }
+      var y = now.getFullYear();
+      if (mon - now.getMonth() > 6) { y--; } else if (now.getMonth() - mon > 6) { y++; }
+      found.push(new Date(y, mon, +m[1]).getTime());
+    }
+    return found.length ? [found[0], found[found.length - 1]] : null;
+  }
+
+  function airLevel(band) { return AIR_LEVEL[String(band || '').toLowerCase()] || 0; }
+
+  function showAir() {
+    var el = $('airTip'), best = null;
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    var list = (lastAir && lastAir.currentForecast) || [];
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i], level = airLevel(f.forecastBand);
+      if (level < 2) { continue; }
+      var span = airSpan(f.forecastSummary || '', now), when = '';
+      if (span) { when = (today >= span[0] && today <= span[1]) ? 'today' : (tomorrow >= span[0] && tomorrow <= span[1]) ? 'tomorrow' : ''; }
+      else { when = f.forecastType === 'Current' ? 'today' : f.forecastType === 'Future' ? 'tomorrow' : ''; }
+      if (when && (!best || level > best.level)) { best = { level: level, when: when, f: f }; }
+    }
+    var text = '';
+    if (best) {
+      var worst = [];
+      for (var k = 0; k < AIR_NAMES.length; k++) {
+        if (airLevel(best.f[AIR_NAMES[k][0]]) === best.level) { worst.push(AIR_NAMES[k][1]); }
+      }
+      // iPad: a short pill. Kindle (no pills, more room): also the pollutant.
+      text = ['', '', 'Moderate', 'HIGH', 'VERY HIGH'][best.level] + ' air pollution ' + best.when +
+        (!MODERN && worst.length ? ' (' + worst.join(', ') + ')' : '');
+    }
+    if (el.innerHTML === text) { return; }
+    el.innerHTML = text;
+    el.className = 'air-tip' + (best ? ' ' + ['', '', 'moderate', 'high', 'veryhigh'][best.level] : '');
+    $('hoursHead').className = 'hours-head' + (best ? ' with-air' : '');
+    if (lastWeather) { showWeather(lastWeather); }   // updates the header title
+  }
+
+  function loadAir() {
+    getJSON('https://api.tfl.gov.uk/AirQuality', function (data) {
+      lastAir = data;
+      showAir();
+      setTimeout(loadAir, 60 * 60 * 1000);
+    }, function () {
+      setTimeout(loadAir, 30 * 60 * 1000);   // keep showing the last forecast meanwhile
+    });
+  }
+
+  /* ---------- Fresh start at 3am each day ---------- */
+  function scheduleReload() {
+    var now = new Date();
+    var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= 3 ? 1 : 0), 3, 0, 5);
+    setTimeout(function () { window.location.reload(); }, next.getTime() - now.getTime());
+  }
+
+  // Older browsers (Kindle) draw the page very wide and shrink it, so text looks tiny.
+  // Scale everything up so the layout is about 860px wide on screen.
+  function fitOldScreen() {
+    if (MODERN) { return; }
+    var w = document.documentElement.clientWidth || window.innerWidth || 0;
+    if (w > 860) { document.body.style.zoom = (w / 860).toFixed(2); }
+  }
+  fitOldScreen();
+
+  // Redraw the forecast grid when the screen is turned
+  window.onresize = function () { fitOldScreen(); if (lastWeather) { showWeather(lastWeather); } fitChess(); };
+  // Measure again once the web font has loaded (it changes line heights)
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fitChess); }
+  setTimeout(fitChess, 3000);
+
+  tick();
+  setInterval(tick, 1000);
+  $('digs').innerHTML = CONFIG.digs;
+  // Digs badge: above 75 bronze, above 150 silver, above 200 gold, above 300 platinum
+  (function () {
+    var d = CONFIG.digs, level = d > 300 ? 'platinum' : d > 200 ? 'gold' : d > 150 ? 'silver' : d > 75 ? 'bronze' : '';
+    var el = $('digsBadge');
+    if (level) {
+      el.className = 'badge ' + level;
+      el.innerHTML = (MODERN ? '🏅 ' : '') + level.charAt(0).toUpperCase() + level.slice(1);
+      el.style.display = 'inline-block';
+    }
+  })();
+  $('bank').innerHTML = '£' + CONFIG.bank.toFixed(2);
+  countdowns();
+  setInterval(function () { countdowns(); showReminders(); showAir(); }, 10 * 60 * 1000);
+  loadReminders();
+  loadDone();
+  loadSales();
+  getJSON('board_settings.json?t=' + new Date().getTime(), function (p) { setPlace(p); loadWeather(); }, loadWeather);
+  loadAir();
+  loadPrivate();
+  scheduleReload();
+})();
+</script>
+</body>
+</html>
