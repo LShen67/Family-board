@@ -24,6 +24,7 @@ jobs:
         env:
           PRIVATE_PASSPHRASE: ${{ secrets.PRIVATE_PASSPHRASE }}
           BOARD_PRIVATE: ${{ secrets.BOARD_PRIVATE }}
+          BOARD_SYNC_TOKEN: ${{ secrets.BOARD_SYNC_TOKEN }}
       # Each site is tried separately, so one slow site can't stop the other being saved.
       # FIDE is only fetched until this month's list is saved (see update_fide.py).
       - id: ecf

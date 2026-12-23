@@ -5,3 +5,4 @@ __pycache__/
 /private.json
 /ecf.json
 /fide.json
+/sync.json

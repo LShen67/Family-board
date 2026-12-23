@@ -1,0 +1,31 @@
+name: Share ticked-off reminders
+# A reminder ticked off on one screen leaves a note on the "ticks" issue; this saves it to done.json for every screen.
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency: done-json
+jobs:
+  share:
+    # Only the owner's notes on the "ticks" issue start it: anyone can try to comment on a public repository
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'ticks') && github.event.comment.author_association == 'OWNER')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/sync_ticks.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit if changed
+        run: |
+          git config user.name "family-board-bot"
+          git config user.email "family-board-bot@users.noreply.github.com"
+          git add done.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Tick off reminder"
+          git pull --rebase origin main
+          git push

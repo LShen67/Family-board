@@ -6,6 +6,7 @@
   "sales.json",
   "sales_watch.json",
   "board_settings.json",
+  "sync.json",
   "private_log.txt"
  ],
  "publish": {
@@ -14,7 +15,8 @@
    "ecf.json",
    "fide.json",
    "sales.json",
-   "board_settings.json"
+   "board_settings.json",
+   "sync.json"
   ]
  },
  "public": [

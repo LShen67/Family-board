@@ -476,6 +476,50 @@
   }
   var armedId = null, armedTimer = null, undoId = null, undoTimer = null;
 
+  /* Sharing ticks with the other screens. A tick made here is also left as a short note ("done r07|YYYY-MM-DD") on
+     this repository's "ticks" issue, using a token that arrives with the private details (so only unlocked screens
+     can do it). A job then adds it to done.json, which every screen reads. Notes wait until the undo line has gone,
+     and are tried again later if GitHub can't be reached or done.json still doesn't show them after an hour. */
+  var SYNC = null, doneLoaded = false, syncBusy = {}, syncStopped = false;
+  var TICKS_URL = 'https://api.github.com/repos/LShen67/Family-board/issues/6/comments';
+  var SENT_KEY = 'familyboard.sent';
+  function sentMap() { try { return JSON.parse(window.localStorage.getItem(SENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function shareOne(id) {
+    var xhr = new XMLHttpRequest();
+    syncBusy[id] = true;
+    xhr.open('POST', TICKS_URL, true);
+    try { xhr.timeout = 20000; } catch (e) {}
+    xhr.setRequestHeader('Authorization', 'Bearer ' + SYNC.token);
+    xhr.setRequestHeader('Accept', 'application/vnd.github+json');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      delete syncBusy[id];
+      if (xhr.status === 201) {
+        var sent = sentMap();
+        sent[id] = new Date().getTime();
+        try { window.localStorage.setItem(SENT_KEY, JSON.stringify(sent)); } catch (e) {}
+        syncStopped = false;
+      } else if (xhr.status === 401 || xhr.status === 403 || xhr.status === 404) {
+        syncStopped = true;   // the token has expired or been removed: say so on the board
+      }
+      showReminders();
+    };
+    xhr.send(JSON.stringify({ body: 'done ' + id }));
+  }
+  function shareTicks() {
+    if (!SYNC || !SYNC.token || !doneLoaded) { return; }
+    var mine = localDone(), sent = sentMap(), now = new Date().getTime(), keep = {}, id, changed = false;
+    for (id in sent) { if (sent.hasOwnProperty(id)) { if (mine[id] && !sharedDone[id]) { keep[id] = sent[id]; } else { changed = true; } } }
+    if (changed) { try { window.localStorage.setItem(SENT_KEY, JSON.stringify(keep)); } catch (e) {} }
+    for (id in mine) {
+      if (!mine.hasOwnProperty(id) || sharedDone[id] || syncBusy[id] || id === undoId) { continue; }
+      if (now - mine[id] < 11000 || now - mine[id] > 90 * 86400000) { continue; }   // still undoable, or long past
+      if (keep[id] && now - keep[id] < 3600000) { continue; }                      // sent: give the job an hour
+      shareOne(id);
+    }
+  }
+
   function showReminders() {
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -498,6 +542,7 @@
       var label = it.id === armedId ? 'Tap again to tick off: ' + reminderTitle(it.r) : (MODERN ? '🔔 ' : '') + reminderTitle(it.r) + ' ' + when;
       html += '<p class="' + cls + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
     }
+    if (syncStopped) { html += '<p class="tick-note">Ticks are not reaching other screens: the sharing token needs renewing</p>'; }
     $('reminders').innerHTML = html;
     fitChess();
   }
@@ -526,6 +571,7 @@
       undoId = id;
       clearTimeout(undoTimer);
       undoTimer = setTimeout(function () { undoId = null; showReminders(); }, 10000);
+      setTimeout(shareTicks, 12000);
     } else {
       armedId = id;
       armedTimer = setTimeout(function () { armedId = null; showReminders(); }, 5000);
@@ -548,10 +594,12 @@
       sharedDone = {};
       var list = data.done || [];
       for (var i = 0; i < list.length; i++) { sharedDone[list[i]] = true; }
+      doneLoaded = true;
       showReminders();
-      setTimeout(loadDone, 30 * 60 * 1000);
+      shareTicks();
+      setTimeout(loadDone, 5 * 60 * 1000);   // ticks made on other screens arrive within a few minutes
     }, function () {
-      setTimeout(loadDone, 30 * 60 * 1000);
+      setTimeout(loadDone, 5 * 60 * 1000);
     });
   }
 
@@ -624,6 +672,7 @@
         if (d && d.rapid && d.rapid.length) { showRating(keys[i], d); any = true; }
       } catch (e) {}
     }
+    try { SYNC = JSON.parse(files['sync.json'] || 'null'); } catch (e) { SYNC = null; }
     try { if (setPlace(JSON.parse(files['board_settings.json'] || 'null'))) { loadWeather(); } } catch (e) {}
     try { var sold = JSON.parse(files['sales.json'] || 'null'); if (sold) { showSales(sold); } } catch (e) {}
     $('chessTop').style.display = any ? '' : 'none';
@@ -631,6 +680,7 @@
     lockedEnv = null;
     countdowns();
     showReminders();
+    shareTicks();
   }
   function showLock(env, msg) {
     lockedEnv = env;
