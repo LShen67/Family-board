@@ -38,7 +38,7 @@
   .date { font-size: 30px; margin-top: 8px; }
   .countdowns { margin-top: 12px; font-size: 20px; color: #444444; }
   .countdowns p { margin-top: 4px; }
-  .both { font-size: 17px; line-height: 1.35; margin-top: 12px; }
+  .both { font-size: 15px; line-height: 1.35; margin-top: 10px; }
   .both b { font-weight: 600; }
   .nobr { white-space: nowrap; }
   .reminders { margin-top: 6px; }
@@ -131,7 +131,7 @@
     .upcoming { border-color: var(--line); }
     .countdowns .today { color: inherit; opacity: 1; }
     #sales { font-size: 16px; }
-    #sales p { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #sales p { margin-top: 2px; line-height: 1.25; }
     .more { opacity: 0.75; }
     .stats { margin-top: 12px; }
     .stats td { border-color: rgba(255,255,255,0.25); }
@@ -163,14 +163,19 @@
     @media (orientation: portrait) {
       .board { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, auto) minmax(368px, 1fr); grid-template-areas: "clock" "chess" "hours"; }
       .h-icon { font-size: 36px; }
-      .time { font-size: 92px; }
+      .time { font-size: 76px; }
       .s-value { font-size: 50px; }
       .clock, .chess { padding-top: 10px; padding-bottom: 10px; }   /* makes room for the "both off" line */
       .date { margin-top: 4px; }
       .stats { margin-top: 6px; }
       .both { font-size: 15px; margin-top: 4px; }
-      .countdowns { font-size: 20px; }
-      .chess-now { font-size: 56px; }
+      .countdowns { font-size: 19px; }
+      .chess-now { font-size: 44px; }
+      .chess-name, .chess-big, .ratings { margin-top: 2px; }
+      .upcoming { margin-top: 8px; padding-top: 6px; }
+      .upcoming .countdowns { margin-top: 2px; }
+      .countdowns p { margin-top: 2px; }
+      .reminders { margin-top: 2px; }
       .hour-table td { padding: 4px 0; }
       .h-temp { font-size: 34px; }
     }
@@ -669,7 +674,9 @@
       if (age < 0 || age > 1) { continue; }   // only sales found in the last 2 days
       var sold = ymd(u.sold);
       var extra = (u.rooms ? ' · ' + u.rooms + ' rooms' : '') + (u.area ? ' · ' + u.area + ' m²' : '');
-      html += '<p><b>' + u.place + '</b> · ' + u.address.split(',')[0] + ' sold ' + money(u.price) + ' (' + MON[sold.getMonth()] + ' ' + sold.getFullYear() + ')' + extra + '</p>';
+      var addr = String(u.address), place = String(u.place);   // a flat needs its building too: "Flat 3, 12 High Street"
+      var where = addr.toLowerCase().indexOf(place.toLowerCase()) >= 0 ? '<b>' + esc(addr) + '</b>' : '<b>' + esc(place) + '</b> · ' + esc(addr);
+      html += '<p>' + where + ' <span class="nobr">sold ' + money(u.price) + ' (' + MON[sold.getMonth()] + ' ' + sold.getFullYear() + ')</span><span class="nobr">' + extra + '</span></p>';
     }
     $('sales').innerHTML = html;
     $('salesBox').style.display = html ? 'block' : 'none';
@@ -798,12 +805,12 @@
       return out;
     }
     var sales = droppable(boxes[0]), rems = droppable(boxes[1]);
-    // Order to hide: later sales, later reminders, then the first sale, then the first reminder
+    // Order to hide: later sales, later reminders, then the first reminder, and the first sale last (it shows for 2 days only)
     var order = [];
     for (k = sales.length - 1; k >= 1; k--) { order.push([0, sales[k]]); }
     for (k = rems.length - 1; k >= 1; k--) { order.push([1, rems[k]]); }
-    if (sales.length) { order.push([0, sales[0]]); }
     if (rems.length) { order.push([1, rems[0]]); }
+    if (sales.length) { order.push([0, sales[0]]); }
     var hidden = [0, 0], total = [sales.length, rems.length], more = [null, null];
     for (k = 0; k < order.length && full(); k++) {
       var g = order[k][0];
