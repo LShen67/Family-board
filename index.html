@@ -392,7 +392,7 @@
     $('wxTip').innerHTML = tipFor(maxRain, minT, maxT);
   }
 
-  var wxTimer = null;
+  var wxTimer = null, wxCall = 0;
   function setPlace(p) {   // from board_settings.json, or the private details; true if the place changed
     if (!p || !p.latitude || p.latitude === CONFIG.latitude) { return false; }
     CONFIG.place = p.place; CONFIG.latitude = p.latitude; CONFIG.longitude = p.longitude;
@@ -400,20 +400,25 @@
   }
   function loadWeather() {
     clearTimeout(wxTimer);
+    var call = ++wxCall;   // a newer request (the place changed) makes this one's answer out of date
     var url = 'https://api.open-meteo.com/v1/forecast' +
       '?latitude=' + CONFIG.latitude + '&longitude=' + CONFIG.longitude +
       '&current=temperature_2m' +
       '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
       '&timezone=Europe%2FLondon&forecast_days=2';
     getJSON(url, function (data) {
+      if (call !== wxCall) { return; }
+      if (!data.current || !data.hourly) { failed(); return; }
+      wxTimer = setTimeout(loadWeather, 15 * 60 * 1000);
       lastWeather = data;
       showWeather(data);
-      wxTimer = setTimeout(loadWeather, 15 * 60 * 1000);
-    }, function () {
+    }, failed);
+    function failed() {
+      if (call !== wxCall) { return; }
       $('hourRow').innerHTML = '<p class="msg">Weather unavailable. Trying again in 5 minutes.</p>';
       $('wxTip').innerHTML = '';
       wxTimer = setTimeout(loadWeather, 5 * 60 * 1000);
-    });
+    }
   }
 
   /* ---------- Chess ratings (they arrive with the private details: see loadPrivate) ---------- */
@@ -484,6 +489,14 @@
   var TICKS_URL = 'https://api.github.com/repos/LShen67/Family-board/issues/6/comments';
   var SENT_KEY = 'familyboard.sent';
   function sentMap() { try { return JSON.parse(window.localStorage.getItem(SENT_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  // Only ids from reminders.json may leave this screen. Ticks saved before the ids existed hold a reminder's real
+  // title: the job can't use them, and this repository's issues are public.
+  function canShare(id) {
+    var p = id.split('|');
+    if (p.length !== 2 || !/^\d{4}-\d\d-\d\d$/.test(p[1])) { return false; }
+    for (var i = 0; i < reminderList.length; i++) { if (reminderList[i].id === p[0]) { return true; } }
+    return false;
+  }
   function shareOne(id) {
     var xhr = new XMLHttpRequest();
     syncBusy[id] = true;
@@ -513,7 +526,7 @@
     for (id in sent) { if (sent.hasOwnProperty(id)) { if (mine[id] && !sharedDone[id]) { keep[id] = sent[id]; } else { changed = true; } } }
     if (changed) { try { window.localStorage.setItem(SENT_KEY, JSON.stringify(keep)); } catch (e) {} }
     for (id in mine) {
-      if (!mine.hasOwnProperty(id) || sharedDone[id] || syncBusy[id] || id === undoId) { continue; }
+      if (!mine.hasOwnProperty(id) || sharedDone[id] || syncBusy[id] || id === undoId || !canShare(id)) { continue; }
       if (now - mine[id] < 11000 || now - mine[id] > 90 * 86400000) { continue; }   // still undoable, or long past
       if (keep[id] && now - keep[id] < 3600000) { continue; }                      // sent: give the job an hour
       shareOne(id);
@@ -595,6 +608,10 @@
       var list = data.done || [];
       for (var i = 0; i < list.length; i++) { sharedDone[list[i]] = true; }
       doneLoaded = true;
+      // Once a tick is shared, done.json decides. Otherwise reopening its GitHub issue would be undone by this screen.
+      var mine = localDone(), changed = false;
+      for (var id in mine) { if (mine.hasOwnProperty(id) && sharedDone[id] && id !== undoId) { delete mine[id]; changed = true; } }
+      if (changed) { saveLocalDone(mine); }
       showReminders();
       shareTicks();
       setTimeout(loadDone, 5 * 60 * 1000);   // ticks made on other screens arrive within a few minutes
@@ -832,7 +849,12 @@
   function scheduleReload() {
     var now = new Date();
     var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= 3 ? 1 : 0), 3, 0, 5);
-    setTimeout(function () { window.location.reload(); }, next.getTime() - now.getTime());
+    setTimeout(reloadWhenOnline, next.getTime() - now.getTime());
+  }
+  // Reloading without a connection would leave an error page until someone touches the iPad, so check first.
+  function reloadWhenOnline() {
+    getJSON('done.json?t=' + new Date().getTime(), function () { window.location.reload(); },
+      function () { setTimeout(reloadWhenOnline, 10 * 60 * 1000); });
   }
 
   // Older browsers (Kindle) draw the page very wide and shrink it, so text looks tiny.

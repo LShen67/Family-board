@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # the newest files, not those from when this run joined the queue
       - run: python scripts/sync_ticks.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

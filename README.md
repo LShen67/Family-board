@@ -77,7 +77,7 @@ To leave the board, triple-click the Home button and enter the Guided Access pas
 - The private details (names, chess ratings, reminder titles) are re-read every 6 hours; GitHub refreshes the ratings once a day.
 - The air pollution forecast (London Air, via the TfL API) is read every hour. A pill appears next to the weather tip only when today or tomorrow is forecast Moderate or worse.
 - If the chess card gets too full, the least urgent lines are hidden with a "+N more" note, so the forecast always stays on screen.
-- The page reloads itself at 3am each day.
+- The page reloads itself at 3am each day. If there is no connection then, it keeps running and tries again every 10 minutes.
 
 ## Privacy
 
