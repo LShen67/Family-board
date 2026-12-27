@@ -6,7 +6,6 @@ A simple always-on kitchen display for an old iPad mini 2. It shows:
 - a forecast every 3 hours for the next 24 hours (8 boxes), with a short tip (umbrella, coat and so on)
 - ECF and FIDE rapid chess ratings (current month and change from last month), once the screen is unlocked
 - school holiday countdowns and the next important dates
-- the dates when both children are off school together (`BOTH_OFF` in `index.html`; add new ones when the schools publish them)
 - a darker theme from 7pm to 7am
 
 The page is plain HTML, CSS and older-style JavaScript, so it runs in Safari on iOS 12.5.7, the last version the iPad mini 2 supports.
