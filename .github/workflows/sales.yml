@@ -1,8 +1,7 @@
 name: House sale prices
 on:
-  # The daily run is off: the board no longer shows house sales. To bring it back, add:
-  #   schedule:
-  #     - cron: "41 6 * * *"   # every day at 06:41 UTC
+  schedule:
+    - cron: "41 6 * * *"   # every day at 06:41 UTC
   workflow_dispatch:
     inputs:
       test_epc:
