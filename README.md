@@ -6,6 +6,7 @@ A simple always-on kitchen display for an old iPad mini 2. It shows:
 - a forecast every 3 hours for the next 24 hours (8 boxes), with a short tip (umbrella, coat and so on)
 - ECF and FIDE rapid chess ratings (current month and change from last month), once the screen is unlocked
 - school holiday countdowns and the next important dates
+- the dates when both children are off school together (`BOTH_OFF` in `index.html`; add new ones when the schools publish them)
 - a darker theme from 7pm to 7am
 
 The page is plain HTML, CSS and older-style JavaScript, so it runs in Safari on iOS 12.5.7, the last version the iPad mini 2 supports.
@@ -19,7 +20,7 @@ The page is plain HTML, CSS and older-style JavaScript, so it runs in Safari on 
 | `private/` | The private details, encrypted: names, chess ratings and the real reminder titles (see **Privacy**) |
 | `scripts/vault.py` / `scripts/private_seed.py` | Open and seal the private files while a job runs |
 | `scripts/remind.py` / `.github/workflows/reminders.yml` | Daily job (07:03 UTC) that opens a GitHub issue when a date is due |
-| `sales.json` / `scripts/update_sales.py` / `.github/workflows/sales.yml` | Daily check (06:41 UTC) of HM Land Registry sold prices for the places in `sales_watch.json`. New sales show on the board for 2 days and stay in the file for 30 days (no older history here), with habitable rooms and floor area from the EPC register (needs the `EPC_API_KEY` secret). A place with "min_rooms" alerts only for homes with that many habitable rooms |
+| `sales.json` / `scripts/update_sales.py` / `.github/workflows/sales.yml` | Daily check (06:41 UTC) of HM Land Registry sold prices for the places in `sales_watch.json`. The board no longer shows them; new sales stay in the file for 30 days (no older history here), with habitable rooms and floor area from the EPC register (needs the `EPC_API_KEY` secret). A place with "min_rooms" alerts only for homes with that many habitable rooms |
 | `scripts/update_fide.py` / `scripts/update_ecf.py` | Fetch the latest rapid ratings from ratings.fide.com and the ECF website into private files. FIDE publishes one list a month, so that site is only asked until this month's row is saved |
 | `.github/workflows/ecf.yml` | Opens the private files, runs both rating scripts (06:17 and 12:47 UTC), seals them again and saves the encrypted result. Turns the run red if a site couldn't be read |
 | `scripts/watchdog.py` / `.github/workflows/watchdog.yml` | After each data job: if it has failed twice in a row, opens one `board-problem` issue (GitHub notifies you); the next good run closes it |
