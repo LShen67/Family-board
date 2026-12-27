@@ -38,6 +38,9 @@
   .date { font-size: 30px; margin-top: 8px; }
   .countdowns { margin-top: 12px; font-size: 20px; color: #444444; }
   .countdowns p { margin-top: 4px; }
+  .both { font-size: 17px; line-height: 1.35; margin-top: 12px; }
+  .both b { font-weight: 600; }
+  .nobr { white-space: nowrap; }
   .reminders { margin-top: 6px; }
   .reminders .tick { cursor: pointer; }
   .reminders .armed { text-decoration: underline; font-weight: 600; }
@@ -130,7 +133,7 @@
     #sales { font-size: 16px; }
     #sales p { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .more { opacity: 0.75; }
-    .stats { margin-top: 28px; }
+    .stats { margin-top: 12px; }
     .stats td { border-color: rgba(255,255,255,0.25); }
     .s-label { color: inherit; opacity: 0.7; }
     .chess { grid-area: chess; display: flex; flex-direction: column; justify-content: space-evenly; }
@@ -162,7 +165,10 @@
       .h-icon { font-size: 36px; }
       .time { font-size: 92px; }
       .s-value { font-size: 50px; }
-      .stats { margin-top: 12px; }
+      .clock, .chess { padding-top: 10px; padding-bottom: 10px; }   /* makes room for the "both off" line */
+      .date { margin-top: 4px; }
+      .stats { margin-top: 6px; }
+      .both { font-size: 15px; margin-top: 4px; }
       .countdowns { font-size: 20px; }
       .chess-now { font-size: 56px; }
       .hour-table td { padding: 4px 0; }
@@ -180,6 +186,7 @@
       <td style="width:36%"><p class="s-label">Digs</p><p class="s-value"><span id="digs"></span><span id="digsBadge" class="badge" style="display:none"></span></p></td>
       <td class="first-not"><p class="s-label">Bank account</p><p id="bank" class="s-value"></p></td>
     </tr></table>
+    <div id="bothOff"></div>
   </section>
 
   <section id="chessCard" class="card chess">
@@ -260,6 +267,17 @@
       ['Summer holiday', 2027, 7, 17]
     ] }
   ];
+
+  /* When both children are off school at the same time, weekends included: first and last day (year, month, day).
+     Worked out from the two schools' published term dates. Child 2's dates after summer 2027 are not out yet. */
+  var BOTH_OFF = [
+    [[2027, 1, 1], [2027, 1, 4]],
+    [[2027, 2, 13], [2027, 2, 21]],
+    [[2027, 3, 25], [2027, 4, 19]],
+    [[2027, 5, 1], [2027, 5, 3]],
+    [[2027, 5, 29], [2027, 6, 6]],
+    [[2027, 7, 17], [2027, 9, 5]]
+  ];
   /* =============================== */
 
   // Modern browsers get emoji and colour themes; older ones (Kindle) get words.
@@ -326,7 +344,21 @@
       }
     }
     $('countdowns').innerHTML = html;
+    $('bothOff').innerHTML = bothOff(today);
     fitChess();
+  }
+
+  // One line with every period when both children are off. A period goes once it is over.
+  function bothOff(today) {
+    var out = [];
+    for (var i = 0; i < BOTH_OFF.length; i++) {
+      var a = BOTH_OFF[i][0], b = BOTH_OFF[i][1];
+      if (new Date(b[0], b[1] - 1, b[2]).getTime() < today) { continue; }
+      var now = new Date(a[0], a[1] - 1, a[2]).getTime() <= today;
+      var text = a[2] + (a[1] === b[1] ? '' : ' ' + MON[a[1] - 1]) + '–' + b[2] + ' ' + MON[b[1] - 1];
+      out.push('<span class="nobr">' + (now ? '<b>' + text + ' (now)</b>' : text) + '</span>');
+    }
+    return out.length ? '<p class="both"><b>' + esc(PRIV.names.k1 || 'Child 1') + ' &amp; ' + esc(PRIV.names.k2 || 'Child 2') + '</b> both off ' + BOTH_OFF[0][0][0] + ': ' + out.join(' · ') + '</p>' : '';
   }
 
   /* ---------- Weather ---------- */
