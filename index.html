@@ -395,9 +395,11 @@
   }
   function loadBankDays() {
     getJSON(BANK_URL, function (data) {
+      setTimeout(loadBankDays, 24 * 60 * 60 * 1000);
       var list = (data['england-and-wales'] || {}).events || [], out = [];
       for (var i = 0; i < list.length; i++) {
-        if (/^\d{4}-\d\d-\d\d$/.test(list[i].date)) { out.push([list[i].date, String(list[i].title).replace(/ bank holiday$/, '')]); }
+        var e = list[i] || {};   // 27 December 2027 is "Christmas Day" there, with the note "Substitute day"
+        if (/^\d{4}-\d\d-\d\d$/.test(e.date) && e.title) { out.push([e.date, String(e.title).replace(/ bank holiday$/, '') + (/substitute/i.test(e.notes || '') ? ' (moved)' : '')]); }
       }
       if (out.length) {
         out.sort();
@@ -405,7 +407,6 @@
         try { window.localStorage.setItem(BANK_STORE, JSON.stringify(out)); } catch (e) {}
         countdowns();
       }
-      setTimeout(loadBankDays, 24 * 60 * 60 * 1000);
     }, function () { setTimeout(loadBankDays, 60 * 60 * 1000); });
   }
 
@@ -869,6 +870,7 @@
     }
     var line = $('countdowns').querySelector('.spare');
     if (line) { line.style.display = ''; }
+    $('salesBox').style.display = $('sales').innerHTML ? 'block' : 'none';
     card.className = 'card chess tight';
     function full() { return card.scrollHeight > card.clientHeight + 1; }
     if (!full()) {   // everything fits; keep the tight spacing only if it is needed
@@ -905,6 +907,7 @@
       var n = hidden[g], noun = boxes[g].noun + (n > 1 ? 's' : '');
       more[g].innerHTML = (n === total[g] ? n + boxes[g].all + ' ' + noun + (boxes[g].all ? '' : ' coming up') + ' (no room to show)' : '+' + n + ' more ' + noun);
     }
+    if (full() && hidden[0] === total[0]) { $('salesBox').style.display = 'none'; }   // not even room for that line: no half a line
   }
 
   /* ---------- Air pollution (London Air forecast via TfL; only shown on Moderate or worse days) ---------- */

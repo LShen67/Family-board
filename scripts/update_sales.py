@@ -104,7 +104,8 @@ def same_home(row, addr):
     """Is this EPC address the home that was sold? A flat needs its own number or letter and then its building's number."""
     have, flat = words(addr), words(row.get("saon"))
     if row.get("saon"):
-        return have[:len(flat)] == flat and tokens(row.get("paon")) <= set(have[len(flat):])
+        building = tokens(row.get("paon")) or set(words(row.get("paon")))   # a building with no number: its name
+        return bool(flat) and have[:len(flat)] == flat and building <= set(have[len(flat):])
     want = tokens(row.get("paon"))
     return bool(want) and want <= tokens(addr) and addr.strip().lower().startswith(sorted(want)[0])
 
