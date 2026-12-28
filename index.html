@@ -237,7 +237,7 @@
       <td class="right"><p id="wxTip" class="wx-tip"></p><p id="airTip" class="air-tip"></p></td>
     </tr></table>
     <div id="hourRow"><p class="msg">Loading the weather…</p></div>
-    <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> · Ratings: <a href="https://rating.englishchess.org.uk/">ECF</a>, <a href="https://ratings.fide.com/">FIDE</a> · House prices: HM Land Registry data © Crown copyright (OGL v3.0) · Air: <a href="https://londonair.org.uk/LondonAir/Forecast/">London Air</a>, Powered by TfL Open Data</p>
+    <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> · Ratings: <a href="https://rating.englishchess.org.uk/">ECF</a>, <a href="https://ratings.fide.com/">FIDE</a> · House prices: HM Land Registry data © Crown copyright · Bank holidays: <a href="https://www.gov.uk/bank-holidays">GOV.UK</a> (OGL v3.0) · Air: <a href="https://londonair.org.uk/LondonAir/Forecast/">London Air</a>, Powered by TfL Open Data</p>
   </section>
 </main>
 
@@ -255,12 +255,10 @@
     nightFrom: 19,      // dark theme from 7pm (iPad only)
     nightUntil: 7,      // until 7am
 
-    /* Update these two numbers by hand */
-    digs: 91,
-    bank: 195.00        // pounds
+    digs: 91            // update by hand (the bank balance is in the private details)
   };
 
-  /* Holiday countdowns. Each date is the first day off (year, month 1-12, day).
+  /* School holiday countdowns (bank holidays come from GOV.UK by themselves). Each date is the first day off (year, month 1-12, day).
      Names are not kept in this public file: "who" is looked up in the private details once the screen is unlocked. */
   var HOLIDAYS = [
     { who: 'k1', label: 'Child 1', breaks: [
@@ -268,7 +266,6 @@
       ['Christmas holiday', 2026, 12, 12],
       ['Half term', 2027, 2, 13],
       ['Easter holiday', 2027, 3, 25],
-      ['Bank holiday', 2027, 5, 3],
       ['Half term', 2027, 5, 29],
       ['Summer holiday', 2027, 7, 8],
       ['Half term', 2027, 10, 14],
@@ -279,7 +276,6 @@
       ['Christmas holiday', 2026, 12, 11],
       ['Half term', 2027, 2, 13],
       ['Easter holiday', 2027, 3, 25],
-      ['Bank holiday', 2027, 5, 3],
       ['Half term', 2027, 5, 29],
       ['Summer holiday', 2027, 7, 17]
     ] }
@@ -360,9 +356,39 @@
         }
       }
     }
-    $('countdowns').innerHTML = html;
+    $('countdowns').innerHTML = html + bankHoliday(today);
     $('bothOff').innerHTML = bothOff(today);
     fitChess();
+  }
+
+  /* The next bank holiday in England, from https://www.gov.uk/bank-holidays.json (Open Government Licence v3.0). The last
+     copy is kept in this browser, so the line stays when GOV.UK can't be reached. */
+  var BANK_URL = 'https://www.gov.uk/bank-holidays.json', BANK_STORE = 'familyboard.bankholidays', bankDays = [];
+  try { bankDays = JSON.parse(window.localStorage.getItem(BANK_STORE) || '[]') || []; } catch (e) { bankDays = []; }
+  function bankHoliday(today) {
+    for (var i = 0; i < bankDays.length; i++) {
+      var p = bankDays[i][0].split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+      var days = Math.round((d.getTime() - today) / 86400000);
+      if (days < 0) { continue; }
+      var when = days === 0 ? 'today!' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+      return '<p' + (days === 0 ? ' class="today"' : '') + '><b>Bank holiday</b> · ' + esc(bankDays[i][1]) + ' ' + when + '</p>';
+    }
+    return '';
+  }
+  function loadBankDays() {
+    getJSON(BANK_URL, function (data) {
+      var list = (data['england-and-wales'] || {}).events || [], out = [];
+      for (var i = 0; i < list.length; i++) {
+        if (/^\d{4}-\d\d-\d\d$/.test(list[i].date)) { out.push([list[i].date, String(list[i].title).replace(/ bank holiday$/, '')]); }
+      }
+      if (out.length) {
+        out.sort();
+        bankDays = out;
+        try { window.localStorage.setItem(BANK_STORE, JSON.stringify(out)); } catch (e) {}
+        countdowns();
+      }
+      setTimeout(loadBankDays, 24 * 60 * 60 * 1000);
+    }, function () { setTimeout(loadBankDays, 60 * 60 * 1000); });
   }
 
   // One line with every period when both children are off. A period goes once it is over.
@@ -742,7 +768,11 @@
       } catch (e) {}
     }
     try { SYNC = JSON.parse(files['sync.json'] || 'null'); } catch (e) { SYNC = null; }
-    try { if (setPlace(JSON.parse(files['board_settings.json'] || 'null'))) { loadWeather(); } } catch (e) {}
+    try {
+      var set = JSON.parse(files['board_settings.json'] || 'null') || {};
+      showBank(set.bank);
+      if (setPlace(set)) { loadWeather(); }
+    } catch (e) {}
     try { var sold = JSON.parse(files['sales.json'] || 'null'); if (sold) { showSales(sold); } } catch (e) {}
     $('chessTop').style.display = any ? '' : 'none';
     $('lockBox').style.display = 'none';
@@ -751,6 +781,7 @@
     showReminders();
     shareTicks();
   }
+  function showBank(n) { $('bank').innerHTML = typeof n === 'number' ? '£' + n.toFixed(2) : MODERN ? '🔒' : 'Locked'; }   // locked until the passphrase is typed
   function showLock(env, msg) {
     lockedEnv = env;
     $('lockMsg').innerHTML = msg || 'Names and chess ratings are locked';
@@ -937,12 +968,13 @@
       el.style.display = 'inline-block';
     }
   })();
-  $('bank').innerHTML = '£' + CONFIG.bank.toFixed(2);
+  showBank();
   countdowns();
   setInterval(function () { countdowns(); showReminders(); showAir(); }, 10 * 60 * 1000);
   loadReminders();
   loadDone();
   loadSales();
+  loadBankDays();
   getJSON('board_settings.json?t=' + new Date().getTime(), function (p) { setPlace(p); loadWeather(); }, loadWeather);
   loadAir();
   loadPrivate();

@@ -5,7 +5,7 @@ A simple always-on kitchen display for an old iPad mini 2. It shows:
 - a large digital clock and the date
 - a forecast every 3 hours for the next 24 hours (8 boxes), with a short tip (umbrella, coat and so on)
 - ECF and FIDE rapid chess ratings (current month and change from last month), once the screen is unlocked
-- school holiday countdowns and the next important dates
+- school holiday countdowns, the next bank holiday (from [GOV.UK](https://www.gov.uk/bank-holidays), by itself) and the next important dates
 - the dates when both children are off school together (`BOTH_OFF` in `index.html`; add new ones when the schools publish them)
 - a darker theme from 7pm to 7am
 
@@ -84,7 +84,7 @@ To leave the board, triple-click the Home button and enter the Guided Access pas
 
 This repository and its page are public, so nothing personal is kept in them in readable form.
 
-- **Private details** (who the holiday countdowns are for, whose chess ratings these are and the ratings themselves, the real reminder titles and notes; and, once the passphrase is set, the house sales, the streets watched and the weather's place) are stored only as ciphertext in `private/`: AES-256-GCM with a key made from a passphrase (PBKDF2-SHA256, 600,000 rounds).
+- **Private details** (who the holiday countdowns are for, whose chess ratings these are and the ratings themselves, the real reminder titles and notes; the bank balance; and, once the passphrase is set, the house sales, the streets watched and the weather's place) are stored only as ciphertext in `private/`: AES-256-GCM with a key made from a passphrase (PBKDF2-SHA256, 600,000 rounds).
 - **The passphrase** is the `PRIVATE_PASSPHRASE` repository secret. Type the same passphrase once on the board (the box under "Coming up"); the screen keeps only the key made from it. Until then the board shows general labels ("Child 1", "Birthday") and no chess ratings.
 - **Filling them in:** paste the details as one line of JSON into the `BOARD_PRIVATE` secret (the shape is described in `scripts/private_seed.py`). The next run of the chess job encrypts them. After that the secret can be deleted.
 - **Public on purpose:** reminder dates with a general label, and which occurrences are ticked off (`done.json`), so GitHub can still send reminders.
