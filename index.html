@@ -147,7 +147,9 @@
     .chess { grid-area: chess; display: flex; flex-direction: column; justify-content: space-evenly; }
     /* Never let a card spill over the forecast. fitChess() hides the least urgent lines if the chess card is too full. */
     .clock, .chess { min-height: 0; overflow: hidden; }
-    .chess.tight { justify-content: flex-start; }
+    .chess.tight { justify-content: flex-start; padding-top: 10px; padding-bottom: 10px; }   /* a full card: less empty space, more lines */
+    .chess.tight .upcoming { margin-top: 8px; padding-top: 6px; }
+    .chess.tight .countdowns p { margin-top: 0; }
     .label, .m-month, .note, .h-time, .h-rain, .msg, .credit { color: var(--soft); }
     .months td, .hour-table td, .ratings td { border-color: var(--line); }
     .r-label { color: var(--soft); }
@@ -190,6 +192,22 @@
       .reminders { margin-top: 2px; }
       .hour-table td { padding: 4px 0; }
       .h-temp { font-size: 34px; }
+      .chess.tight { padding-top: 6px; padding-bottom: 6px; }
+      .chess.tight #countdowns { font-size: 19px; }
+      .hours-head.with-air td.right { width: 70%; }   /* both pills, smaller, so neither runs off the screen */
+      .hours-head.with-air .wx-tip, .hours-head.with-air .air-tip { font-size: 15px; padding: 4px 10px; }
+    }
+    /* Phones: too small to show everything at once, so the page scrolls instead of cutting off the clock */
+    @media (max-width: 600px), (max-height: 600px) {
+      html, body { height: auto; }
+      body { overflow: auto; }
+      .board { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "clock" "chess" "hours"; }
+      .date { font-size: 24px; }
+      .both { font-size: 17px; }
+      .both .nobr { width: 50%; }
+      .hours-head td, .hours-head td.right, .hours-head.with-air td.right { display: block; width: auto; text-align: left; white-space: normal; }
+      .wx-tip, .air-tip { margin: 6px 0 0; }
+      #sales .nobr { white-space: normal; }
     }
   }
 </style>
@@ -217,7 +235,7 @@
       </tr></table>
     </div>
     <div class="upcoming">
-      <p class="label">Coming up</p>
+      <p class="label" id="upLabel">Coming up</p>
       <div id="countdowns" class="countdowns"></div>
       <div id="reminders" class="countdowns reminders"></div>
     </div>
@@ -371,7 +389,7 @@
       var days = Math.round((d.getTime() - today) / 86400000);
       if (days < 0) { continue; }
       var when = days === 0 ? 'today!' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
-      return '<p' + (days === 0 ? ' class="today"' : '') + '><b>Bank holiday</b> · ' + esc(bankDays[i][1]) + ' ' + when + '</p>';
+      return '<p class="' + (days < 2 ? 'today' : 'spare') + '"><b>Bank holiday</b> · ' + esc(bankDays[i][1]) + ' ' + when + '</p>';
     }
     return '';
   }
@@ -394,11 +412,13 @@
   // One line with every period when both children are off. A period goes once it is over.
   function bothOff(today) {
     var out = [];
+    // Drop periods that are over, so the year in the heading is that of the first one still showing
+    while (BOTH_OFF.length > 1 && new Date(BOTH_OFF[0][1][0], BOTH_OFF[0][1][1] - 1, BOTH_OFF[0][1][2]).getTime() < today) { BOTH_OFF.shift(); }
     for (var i = 0; i < BOTH_OFF.length; i++) {
       var a = BOTH_OFF[i][0], b = BOTH_OFF[i][1];
       if (new Date(b[0], b[1] - 1, b[2]).getTime() < today) { continue; }
       var now = new Date(a[0], a[1] - 1, a[2]).getTime() <= today;
-      var text = a[2] + (a[1] === b[1] ? '' : ' ' + MON[a[1] - 1]) + '–' + b[2] + ' ' + MON[b[1] - 1];
+      var text = a[2] + (a[1] === b[1] ? '' : ' ' + MON[a[1] - 1]) + '–' + b[2] + ' ' + MON[b[1] - 1] + (a[0] === BOTH_OFF[0][0][0] ? '' : ' ' + a[0]);
       out.push('<span class="nobr">' + (now ? '<b>' + text + ' (now)</b>' : text) + '</span>');
     }
     return out.length ? '<div class="both"><span class="s-label">' + esc(PRIV.names.k1 || 'Child 1') + ' &amp; ' + esc(PRIV.names.k2 || 'Child 2') + ' both off ' + BOTH_OFF[0][0][0] + '</span><div class="off">' + out.join(' ') + '</div></div>' : '';
@@ -435,20 +455,25 @@
     var start = 0;
     while (start < hr.time.length && hr.time[start].slice(0, 13) <= nowHour) { start++; }
 
+    // The feed uses one UTC offset for every hour, so on the night the clocks change its later hours are an hour out
+    function clockHour(s) {
+      return pad(new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13)) - (data.utc_offset_seconds || 0) * 1000).getHours()) + ':00';
+    }
     var cells = [];
     var maxRain = 0, minT = 99, maxT = -99;
     for (var n = 0; n < CONFIG.hours; n++) {
       var i = start + n * CONFIG.step;
       if (i >= hr.time.length) { break; }
-      var t = Math.round(hr.temperature_2m[i]);
+      var t = hr.temperature_2m[i], known = typeof t === 'number';   // a missing value is not 0°
+      if (known) { t = Math.round(t); }
       var rain = hr.precipitation_probability[i] || 0;
       if (rain > maxRain) { maxRain = rain; }
-      if (t < minT) { minT = t; }
-      if (t > maxT) { maxT = t; }
+      if (known && t < minT) { minT = t; }
+      if (known && t > maxT) { maxT = t; }
       cells.push(
-        '<p class="h-time">' + hr.time[i].slice(11, 16) + '</p>' +
+        '<p class="h-time">' + clockHour(hr.time[i]) + '</p>' +
         '<p class="h-icon">' + icon(hr.weather_code[i], hr.is_day[i] === 1) + '</p>' +
-        '<p class="h-temp">' + t + '°</p>' +
+        '<p class="h-temp">' + (known ? t + '°' : '–') + '</p>' +
         '<p class="h-rain">' + (MODERN ? '💧 ' : '') + rain + '%' + (MODERN ? '' : ' rain') + '</p>');
     }
 
@@ -464,8 +489,8 @@
     }
     $('hourRow').innerHTML = html + '</table>';
     // With the air pill showing, drop "Every 3 hours" (the box times show it) to keep the header on one line
-    $('hoursTitle').innerHTML = ($('airTip').innerHTML ? '' : 'Every ' + CONFIG.step + ' hours · ') + CONFIG.place + ' · now ' + Math.round(data.current.temperature_2m) + '°';
-    $('wxTip').innerHTML = tipFor(maxRain, minT, maxT);
+    $('hoursTitle').innerHTML = ($('airTip').innerHTML ? '' : 'Every ' + CONFIG.step + ' hours · ') + CONFIG.place + (typeof data.current.temperature_2m === 'number' ? ' · now ' + Math.round(data.current.temperature_2m) + '°' : '');
+    $('wxTip').innerHTML = maxT === -99 ? '' : tipFor(maxRain, minT, maxT);
   }
 
   var wxTimer = null, wxCall = 0;
@@ -484,13 +509,16 @@
       '&timezone=Europe%2FLondon&forecast_days=2';
     getJSON(url, function (data) {
       if (call !== wxCall) { return; }
-      if (!data.current || !data.hourly) { failed(); return; }
+      var hr = data.hourly;
+      if (!data.current || !data.current.time || !hr || !hr.time || !hr.temperature_2m || !hr.weather_code || !hr.precipitation_probability || !hr.is_day) { failed(); return; }
       wxTimer = setTimeout(loadWeather, 15 * 60 * 1000);
       lastWeather = data;
       showWeather(data);
     }, failed);
     function failed() {
       if (call !== wxCall) { return; }
+      lastWeather = null;   // or turning the iPad would bring the old forecast back as if it were new
+      $('hoursTitle').innerHTML = 'Forecast · ' + CONFIG.place;
       $('hourRow').innerHTML = '<p class="msg">Weather unavailable. Trying again in 5 minutes.</p>';
       $('wxTip').innerHTML = '';
       wxTimer = setTimeout(loadWeather, 5 * 60 * 1000);
@@ -529,6 +557,8 @@
   // Next occurrence on or after today. repeat: "yearly" (default), "quarterly" or "none".
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
+  function dayIn(y, m, d) { return new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())); }   // 29 Feb -> 28 Feb, as in remind.py
+
   // Next occurrence on or after today: { days, id }. The id ("r07|YYYY-MM-DD") marks one occurrence as done.
   function nextOccurrence(item, today) {
     var p = item.date.split('-');
@@ -536,9 +566,9 @@
     if (p.length === 3) { y = +p[0]; m = +p[1] - 1; d = +p[2]; } else { y = new Date(today).getFullYear(); m = +p[0] - 1; d = +p[1]; }
     var repeat = item.repeat || (item.yearly === false ? 'none' : 'yearly');
     var step = repeat === 'quarterly' ? 3 : repeat === 'yearly' ? 12 : 0;
-    var dt = new Date(y, m, d);
+    var dt = dayIn(y, m, d);
     var guard = 0;
-    while (step && dt.getTime() < today && guard++ < 400) { m += step; dt = new Date(y, m, d); }
+    while (step && dt.getTime() < today && guard++ < 400) { m += step; dt = dayIn(y, m, d); }
     return {
       days: Math.round((dt.getTime() - today) / 86400000),
       id: item.id + '|' + dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate())
@@ -629,9 +659,10 @@
       var cls = 'tick' + (it.days === 0 ? ' today' : '') + (it.id === armedId ? ' armed' : '');
       var when = it.days === 0 ? 'today!' : it.days === 1 ? 'tomorrow' : 'in ' + it.days + ' days';
       var label = it.id === armedId ? 'Tap again to tick off: ' + reminderTitle(it.r) : (MODERN ? '🔔 ' : '') + reminderTitle(it.r) + ' ' + when;
-      html += '<p class="' + cls + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
+      html += '<p class="' + cls + '" data-days="' + it.days + '" data-id="' + it.id.replace(/"/g, '&quot;') + '">' + label + '</p>';
     }
-    if (syncStopped) { html += '<p class="tick-note">Ticks are not reaching other screens: the sharing token needs renewing</p>'; }
+    // In the heading, where fitChess() can't hide it as one more "date"
+    $('upLabel').innerHTML = syncStopped ? 'Ticks not shared: renew the token' : 'Coming up';
     $('reminders').innerHTML = html;
     fitChess();
   }
@@ -701,7 +732,9 @@
   function money(n) { return '£' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function ymd(str) { var p = str.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
+  var lastSales = null;
   function showSales(data) {
+    lastSales = data;
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     var html = '';
@@ -834,9 +867,15 @@
         if (lines[k].className === 'more') { boxes[i].box.removeChild(lines[k]); } else if (lines[k].style) { lines[k].style.display = ''; }
       }
     }
+    var line = $('countdowns').querySelector('.spare');
+    if (line) { line.style.display = ''; }
     card.className = 'card chess tight';
     function full() { return card.scrollHeight > card.clientHeight + 1; }
-    if (!full()) { card.className = 'card chess'; return; }
+    if (!full()) {   // everything fits; keep the tight spacing only if it is needed
+      card.className = 'card chess';
+      if (full()) { card.className = 'card chess tight'; }
+      return;
+    }
 
     function droppable(b) {
       var out = [], kids = b.box.childNodes;
@@ -848,16 +887,19 @@
       return out;
     }
     var sales = droppable(boxes[0]), rems = droppable(boxes[1]);
-    // Order to hide: later sales, later reminders, then the first reminder, and the first sale last (it shows for 2 days only)
-    var order = [];
+    // Order to hide: later sales, later reminders, the bank holiday line, then the first reminder, and the first sale last
+    // (it shows for 2 days only). A reminder in the coming week comes before a sale.
+    var spare = $('countdowns').querySelector('.spare'), order = [], near = rems.length && +rems[0].getAttribute('data-days') <= 7;
     for (k = sales.length - 1; k >= 1; k--) { order.push([0, sales[k]]); }
     for (k = rems.length - 1; k >= 1; k--) { order.push([1, rems[k]]); }
-    if (rems.length) { order.push([1, rems[0]]); }
+    if (spare) { order.push([2, spare]); }
+    if (rems.length && !near) { order.push([1, rems[0]]); }
     if (sales.length) { order.push([0, sales[0]]); }
     var hidden = [0, 0], total = [sales.length, rems.length], more = [null, null];
     for (k = 0; k < order.length && full(); k++) {
       var g = order[k][0];
       order[k][1].style.display = 'none';
+      if (g === 2) { continue; }
       hidden[g]++;
       if (!more[g]) { more[g] = document.createElement('p'); more[g].className = 'more'; boxes[g].box.appendChild(more[g]); }
       var n = hidden[g], noun = boxes[g].noun + (n > 1 ? 's' : '');
@@ -970,7 +1012,7 @@
   })();
   showBank();
   countdowns();
-  setInterval(function () { countdowns(); showReminders(); showAir(); }, 10 * 60 * 1000);
+  setInterval(function () { countdowns(); showReminders(); if (lastSales) { showSales(lastSales); } showAir(); }, 10 * 60 * 1000);
   loadReminders();
   loadDone();
   loadSales();

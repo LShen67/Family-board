@@ -7,7 +7,9 @@ on:
 permissions:
   contents: write
   issues: write
-concurrency: done-json
+concurrency:
+  group: done-json
+  queue: max   # by default a waiting run is cancelled when another arrives, and its tick is lost
 jobs:
   share:
     # Only the owner's notes on the "ticks" issue start it: anyone can try to comment on a public repository
@@ -29,5 +31,8 @@ jobs:
           git add done.json
           git diff --cached --quiet && exit 0
           git commit -m "Tick off reminder"
-          git pull --rebase origin main
-          git push
+          for try in 1 2 3; do   # another job may push at the same moment
+            git pull --rebase origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1

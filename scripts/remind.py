@@ -7,6 +7,7 @@ The real title and any note are in the private details and show on the family bo
 GitHub then notifies the repository owner (email / app, per their notification settings).
 Runs daily from .github/workflows/reminders.yml.
 """
+import calendar
 import json
 import os
 import urllib.parse
@@ -28,8 +29,8 @@ def call(method, path, body=None):
 
 
 def add_months(d, n):
-    m = d.month - 1 + n
-    return date(d.year + m // 12, m % 12 + 1, d.day)
+    y, m = d.year + (d.month - 1 + n) // 12, (d.month - 1 + n) % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))   # 29 Feb -> 28 Feb, 30 Nov + 3 months -> 28 Feb
 
 
 def next_date(item, today):
@@ -38,8 +39,10 @@ def next_date(item, today):
     d = date(*parts) if len(parts) == 3 else date(today.year, parts[0], parts[1])
     repeat = item.get("repeat") or ("none" if item.get("yearly") is False else "yearly")
     step = {"quarterly": 3, "yearly": 12}.get(repeat, 0)
+    first, n = d, 0
     while step and d < today:
-        d = add_months(d, step)
+        n += step
+        d = add_months(first, n)
     return d
 
 

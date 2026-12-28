@@ -58,8 +58,8 @@ def main():
     since = runs[streak - 1]["created_at"][:10]
     body = ("The **%s** job has failed %d times in a row (since %s), so the family board may be showing old data.\n\n"
             "Latest failed run: %s\nFailed steps: %s\n\n"
-            "This issue closes by itself after the next good run. If a rating site keeps refusing, "
-            "the month's figure can be added to the JSON file by hand."
+            "This issue closes by itself after the next good run. Please don't add ratings to this repository by hand: "
+            "it is public, and the next run would replace them."
             % (name, streak, since, latest["html_url"], ", ".join(failed_steps) or "see the run"))
     if open_issue:
         call("PATCH", "/issues/%d" % open_issue["number"], {"body": body})  # quiet update, no new notification

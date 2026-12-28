@@ -50,9 +50,14 @@ def query(match):
     return [{k: v["value"] for k, v in row.items()} for row in rows]
 
 
+def titled(text):
+    """ST JOHN'S ROAD -> St John's Road (str.title() makes it John'S)"""
+    return re.sub(r"[A-Za-z]+(?:'[A-Za-z]+)?", lambda m: m.group(0).capitalize(), text)
+
+
 def address(row):
-    main = " ".join(p.title() for p in [row.get("paon", ""), row.get("street", "")] if p)
-    return (row["saon"].title() + ", " + main) if row.get("saon") else main
+    main = " ".join(titled(p) for p in [row.get("paon", ""), row.get("street", "")] if p)
+    return (titled(row["saon"]) + ", " + main) if row.get("saon") else main
 
 
 EPC_API = "https://api.get-energy-performance-data.communities.gov.uk/api"
@@ -90,18 +95,30 @@ def tokens(text):
     return set(re.findall(r"[a-z]*\d+[a-z]*", (text or "").lower()))
 
 
+def words(text):
+    """'Flat 3, 12 High St' -> ['3', '12', 'high', 'st'] (Flat, Apartment and so on are written either way)"""
+    return [w for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if w not in ("flat", "apartment", "apt", "unit")]
+
+
+def same_home(row, addr):
+    """Is this EPC address the home that was sold? A flat needs its own number or letter and then its building's number."""
+    have, flat = words(addr), words(row.get("saon"))
+    if row.get("saon"):
+        return have[:len(flat)] == flat and tokens(row.get("paon")) <= set(have[len(flat):])
+    want = tokens(row.get("paon"))
+    return bool(want) and want <= tokens(addr) and addr.strip().lower().startswith(sorted(want)[0])
+
+
 def epc_details(row):
     """Habitable rooms and floor area from the property's latest EPC, or {} if not found."""
     if not EPC_TOKEN or not row.get("pc"):
         return {}
-    want = tokens(row.get("saon")) or tokens(row.get("paon"))
     try:
         found = epc_get("/domestic/search", {"postcode": row["pc"]}).get("data") or []
         matches = []
         for c in found:
             addr = " ".join(str(c.get(k) or "") for k in ("addressLine1", "addressLine2", "addressLine3"))
-            have = tokens(addr)
-            if want and want <= have and (row.get("saon") or addr.strip().lower().startswith(sorted(want)[0])):
+            if same_home(row, addr):
                 matches.append(c)
         if not matches:
             return {}
