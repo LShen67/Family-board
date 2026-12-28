@@ -38,8 +38,10 @@
   .date { font-size: 30px; margin-top: 8px; }
   .countdowns { margin-top: 12px; font-size: 20px; color: #444444; }
   .countdowns p { margin-top: 4px; }
-  .both { font-size: 15px; line-height: 1.35; margin-top: 10px; }
+  .both { font-size: 20px; line-height: 1.35; margin-top: 10px; }
   .both b { font-weight: 600; }
+  .both .s-label { display: block; }
+  .both .nobr { display: inline-block; padding: 0 10px; }
   .nobr { white-space: nowrap; }
   .reminders { margin-top: 6px; }
   .reminders .tick { cursor: pointer; }
@@ -128,12 +130,18 @@
     .time { font-size: 128px; font-variant-numeric: tabular-nums; }
     .countdowns, .countdowns b { color: inherit; }
     .countdowns { font-size: 23px; opacity: 0.9; }
+    #countdowns { font-size: 26px; }
     .upcoming { border-color: var(--line); }
     .countdowns .today { color: inherit; opacity: 1; }
     #sales { font-size: 16px; }
     #sales p { margin-top: 2px; line-height: 1.25; }
     .more { opacity: 0.75; }
-    .stats { margin-top: 12px; }
+    .stats { margin-top: 14px; }
+    .s-value { font-size: 40px; }
+    .badge { top: -4px; }
+    .both { font-size: 23px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.25); }
+    .both .off { display: flex; flex-wrap: wrap; }
+    .both .nobr { width: 50%; box-sizing: border-box; padding: 0; }
     .stats td { border-color: rgba(255,255,255,0.25); }
     .s-label { color: inherit; opacity: 0.7; }
     .chess { grid-area: chess; display: flex; flex-direction: column; justify-content: space-evenly; }
@@ -163,14 +171,18 @@
     @media (orientation: portrait) {
       .board { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, auto) minmax(368px, 1fr); grid-template-areas: "clock" "chess" "hours"; }
       .h-icon { font-size: 36px; }
-      .time { font-size: 76px; }
-      .s-value { font-size: 50px; }
+      .time { font-size: 92px; }
+      .s-value { font-size: 32px; }
+      .stats .s-label, .stats .s-value { display: inline-block; vertical-align: middle; margin: 0 4px; }
+      .stats td { padding-top: 4px; }
       .clock, .chess { padding-top: 10px; padding-bottom: 10px; }   /* makes room for the "both off" line */
       .date { margin-top: 4px; }
       .stats { margin-top: 6px; }
-      .both { font-size: 15px; margin-top: 4px; }
+      .both { font-size: 21px; margin-top: 6px; padding-top: 4px; line-height: 1.25; }
+      .both .nobr { width: 33.33%; }
       .countdowns { font-size: 19px; }
-      .chess-now { font-size: 44px; }
+      #countdowns { font-size: 22px; }
+      .chess-now { font-size: 40px; }
       .chess-name, .chess-big, .ratings { margin-top: 2px; }
       .upcoming { margin-top: 8px; padding-top: 6px; }
       .upcoming .countdowns { margin-top: 2px; }
@@ -363,7 +375,7 @@
       var text = a[2] + (a[1] === b[1] ? '' : ' ' + MON[a[1] - 1]) + '–' + b[2] + ' ' + MON[b[1] - 1];
       out.push('<span class="nobr">' + (now ? '<b>' + text + ' (now)</b>' : text) + '</span>');
     }
-    return out.length ? '<p class="both"><b>' + esc(PRIV.names.k1 || 'Child 1') + ' &amp; ' + esc(PRIV.names.k2 || 'Child 2') + '</b> both off ' + BOTH_OFF[0][0][0] + ': ' + out.join(' · ') + '</p>' : '';
+    return out.length ? '<div class="both"><span class="s-label">' + esc(PRIV.names.k1 || 'Child 1') + ' &amp; ' + esc(PRIV.names.k2 || 'Child 2') + ' both off ' + BOTH_OFF[0][0][0] + '</span><div class="off">' + out.join(' ') + '</div></div>' : '';
   }
 
   /* ---------- Weather ---------- */
