@@ -48,7 +48,7 @@ var CONFIG = {
 The real title ("Mum's birthday") and any note live in the private details under the same id, and show on the board once it is unlocked. GitHub reminders use the general label.
 
 - `date`: the first (or next) date, `YYYY-MM-DD`.
-- `repeat`: `yearly` (default), `quarterly` (every 3 months) or `none`.
+- `repeat`: `yearly` (default), `quarterly` (every 3 months), a number of weeks such as `11 weeks`, or `none`.
 - `remind_days`: days before to remind (0 = on the day only; default 7).
 - The board shows the next 3 dates (within 60 days, or within `remind_days` if longer). Anything happening today is shown in bold.
 - **Tick off a reminder** on the board: tap it, then tap again within 5 seconds (an undo link shows for 10 seconds). With the sharing token below it then disappears on every screen within a few minutes, and no more reminders are sent for that date; without it, only on that screen.

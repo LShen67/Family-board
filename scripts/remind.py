@@ -10,9 +10,10 @@ Runs daily from .github/workflows/reminders.yml.
 import calendar
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 REPO = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["GITHUB_TOKEN"]
@@ -34,7 +35,7 @@ def add_months(d, n):
 
 
 def next_date(item, today):
-    """Next occurrence on or after today. repeat: yearly (default), quarterly or none."""
+    """Next occurrence on or after today. repeat: yearly (default), quarterly, "11 weeks" (any number) or none."""
     parts = [int(x) for x in item["date"].split("-")]
     d = date(*parts) if len(parts) == 3 else date(today.year, parts[0], parts[1])
     repeat = item.get("repeat") or ("none" if item.get("yearly") is False else "yearly")
@@ -43,6 +44,9 @@ def next_date(item, today):
     while step and d < today:
         n += step
         d = add_months(first, n)
+    weeks = re.match(r"([1-9]\d*) weeks$", repeat)
+    while weeks and d < today:
+        d += timedelta(weeks=int(weeks.group(1)))
     return d
 
 

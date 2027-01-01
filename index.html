@@ -555,7 +555,7 @@
   var REMINDER_WINDOW = 60;   // show dates coming up within this many days
   var reminderList = [];
 
-  // Next occurrence on or after today. repeat: "yearly" (default), "quarterly" or "none".
+  // Next occurrence on or after today. repeat: "yearly" (default), "quarterly", "11 weeks" (any number) or "none".
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
   function dayIn(y, m, d) { return new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())); }   // 29 Feb -> 28 Feb, as in remind.py
@@ -567,9 +567,11 @@
     if (p.length === 3) { y = +p[0]; m = +p[1] - 1; d = +p[2]; } else { y = new Date(today).getFullYear(); m = +p[0] - 1; d = +p[1]; }
     var repeat = item.repeat || (item.yearly === false ? 'none' : 'yearly');
     var step = repeat === 'quarterly' ? 3 : repeat === 'yearly' ? 12 : 0;
+    var weeks = /^([1-9]\d*) weeks$/.exec(repeat);
     var dt = dayIn(y, m, d);
     var guard = 0;
     while (step && dt.getTime() < today && guard++ < 400) { m += step; dt = dayIn(y, m, d); }
+    while (weeks && dt.getTime() < today && guard++ < 4000) { d += 7 * weeks[1]; dt = new Date(y, m, d); }
     return {
       days: Math.round((dt.getTime() - today) / 86400000),
       id: item.id + '|' + dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate())

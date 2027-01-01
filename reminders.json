@@ -7,7 +7,7 @@
   {"id": "r06", "date": "2027-01-27", "repeat": "none", "public": "Collection day", "remind_days": 4},
   {"id": "r07", "date": "2027-02-13", "repeat": "yearly", "public": "Car", "remind_days": 77},
   {"id": "r08", "date": "2027-02-18", "repeat": "quarterly", "public": "Home chore", "remind_days": 0},
-  {"id": "r09", "date": "2027-02-28", "repeat": "quarterly", "public": "Home chore", "remind_days": 0},
+  {"id": "r09", "date": "2027-02-13", "repeat": "11 weeks", "public": "Home chore", "remind_days": 0},
   {"id": "r10", "date": "2027-03-10", "repeat": "yearly", "public": "Renewal", "remind_days": 28},
   {"id": "r11", "date": "2027-05-10", "repeat": "yearly", "public": "Birthday", "remind_days": 14},
   {"id": "r12", "date": "2027-05-31", "repeat": "none", "public": "Money date", "remind_days": 21},
